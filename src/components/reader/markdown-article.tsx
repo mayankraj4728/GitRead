@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { enhanceCodeBlocks, enhanceImages, renderMermaid } from "./enhance";
 import { ZoomableImage } from "./zoomable-image";
+import { isDarkDocument } from "@/lib/themes";
 
 interface Props {
   html: string;
@@ -43,12 +44,10 @@ export const MarkdownArticle = memo(function MarkdownArticle({ html, docKey, roo
     const root = ref.current;
     if (!root) return;
 
-    const isDark = () => document.documentElement.classList.contains("dark");
-
-    void renderMermaid(root, isDark());
+    void renderMermaid(root, isDarkDocument());
 
     const observer = new MutationObserver(() => {
-      void renderMermaid(root, isDark());
+      void renderMermaid(root, isDarkDocument());
     });
     observer.observe(document.documentElement, {
       attributes: true,

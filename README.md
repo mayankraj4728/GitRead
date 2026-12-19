@@ -61,7 +61,7 @@ repository** — just paste a URL.
 - **Dashboard** — recent repositories, continue reading, recently read, favorites, bookmarks.
 - **Bookmarks** (per document) and **Favorites** (per repository).
 - **Zen mode** — hide all chrome for pure, full-width reading.
-- **Themes** — light, dark, and system, with smooth transitions.
+- **Themes** — light, dark, warm light (cream & burnt orange), warm dark (charcoal & ember orange), and system, with smooth transitions.
 - **Persistent text highlighting** — highlight any word, sentence, or paragraph with multiple colors (Yellow, Green, Blue, Pink, Orange). Highlights are saved to your account, automatically restored across sessions and devices, and can be edited or removed at any time.
 
 ### Read _any_ public repository
@@ -93,7 +93,7 @@ GitHub API.
 | --- | --- |
 | `⌘ / Ctrl + K` | Command palette (files · repos · commands) |
 | `/` | Search the current repository |
-| `t` | Cycle theme (light → dark → system) |
+| `t` | Cycle theme (light → dark → warm light → warm dark → system) |
 | `z` | Toggle Zen mode |
 | `b` | Bookmark the current document |
 | `[` / `]` | Previous / next document |

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
+/* `warm-dark` is a dark theme too, so every `dark:` utility applies to it. */
+@custom-variant dark (&:is(.dark *, .warm-dark *));
 
 /* ── Design tokens ──────────────────────────────────────────────
    Calm, book-like identity. Warm paper light mode, deep ink dark
@@ -59,6 +60,67 @@
   --code-bg: oklch(0.255 0.014 265);
   --code-header: oklch(0.3 0.016 265);
   --code-border: oklch(0.35 0.014 265);
+
+  --success: oklch(0.72 0.13 150);
+  --warning: oklch(0.8 0.14 75);
+  --danger: oklch(0.68 0.17 25);
+  --info: oklch(0.7 0.12 240);
+}
+
+/* ── Warm themes ────────────────────────────────────────────────
+   Cream paper + burnt-orange accent (light), and warm charcoal +
+   ember-orange accent (dark). Additive: Light/Dark above are untouched. */
+.warm-light {
+  color-scheme: light;
+  --background: #fbf4ee;
+  --foreground: #2b2420;
+  --heading: #1f2440;
+  --muted: #f5e9df;
+  --muted-foreground: #74665c;
+  --card: #fdf8f4;
+  --card-foreground: #2b2420;
+  --popover: #fdf8f4;
+  --popover-foreground: #2b2420;
+  --border: #ecdcd0;
+  --input: #e6d4c6;
+  --ring: #b5592f;
+  --accent: #9b4923;
+  --accent-foreground: #fff8f3;
+  --accent-muted: #f6dbc8;
+  --surface: #f9f0e8;
+
+  --code-bg: #f6ece3;
+  --code-header: #f0e2d6;
+  --code-border: #e6d3c4;
+
+  --success: oklch(0.58 0.13 150);
+  --warning: oklch(0.7 0.15 70);
+  --danger: oklch(0.56 0.19 28);
+  --info: oklch(0.58 0.12 240);
+}
+
+.warm-dark {
+  color-scheme: dark;
+  --background: #1b1816;
+  --foreground: #f1ebe5;
+  --heading: #f8f3ee;
+  --muted: #2a2420;
+  --muted-foreground: #a69a91;
+  --card: #221e1b;
+  --card-foreground: #f1ebe5;
+  --popover: #241f1c;
+  --popover-foreground: #f1ebe5;
+  --border: #382f29;
+  --input: #3d332c;
+  --ring: #e3895d;
+  --accent: #e88c5e;
+  --accent-foreground: #1d120c;
+  --accent-muted: #4a2c1f;
+  --surface: #1f1b18;
+
+  --code-bg: #24201c;
+  --code-header: #2c2621;
+  --code-border: #3d342d;
 
   --success: oklch(0.72 0.13 150);
   --warning: oklch(0.8 0.14 75);
@@ -211,7 +273,8 @@
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.25;
-  color: var(--color-foreground);
+  /* --heading is only set by warm themes; others fall back to foreground. */
+  color: var(--heading, var(--color-foreground));
   scroll-margin-top: 6rem;
 }
 .prose-reader h1 {
@@ -476,7 +539,8 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.dark .code-block {
+.dark .code-block,
+.warm-dark .code-block {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .code-block-header {
@@ -562,7 +626,8 @@
 .shiki span {
   color: var(--shiki-light);
 }
-.dark .shiki span {
+.dark .shiki span,
+.warm-dark .shiki span {
   color: var(--shiki-dark);
 }
 /* Line numbers (enhanced blocks) */
@@ -734,10 +799,12 @@ body.zen .reader-main {
 .prose-reader mark.reader-highlight:hover {
   background: color-mix(in oklch, var(--hl) 52%, transparent);
 }
-.dark .prose-reader mark.reader-highlight {
+.dark .prose-reader mark.reader-highlight,
+.warm-dark .prose-reader mark.reader-highlight {
   background: color-mix(in oklch, var(--hl) 30%, transparent);
 }
-.dark .prose-reader mark.reader-highlight:hover {
+.dark .prose-reader mark.reader-highlight:hover,
+.warm-dark .prose-reader mark.reader-highlight:hover {
   background: color-mix(in oklch, var(--hl) 42%, transparent);
 }
 .prose-reader mark.reader-highlight[data-color="yellow"] { --hl: oklch(0.86 0.17 95); }
