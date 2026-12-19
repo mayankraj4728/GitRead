@@ -9,6 +9,7 @@ import { HelpOverlay } from "./help-overlay";
 import { useUi } from "@/stores/ui";
 import { useReaderNav, usePrevNext } from "@/stores/reader-nav";
 import { useReaderPrefs } from "@/stores/reader-prefs";
+import { nextTheme } from "@/lib/themes";
 
 function isTyping(el: EventTarget | null): boolean {
   const node = el as HTMLElement | null;
@@ -50,8 +51,7 @@ export function AppOverlays() {
   }, [anyOverlayOpen]);
 
   useEffect(() => {
-    const cycleTheme = () =>
-      setTheme(theme === "light" ? "dark" : theme === "dark" ? "system" : "light");
+    const cycleTheme = () => setTheme(nextTheme(theme));
 
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {

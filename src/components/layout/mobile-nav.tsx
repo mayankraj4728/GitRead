@@ -7,6 +7,7 @@ import { Home, Library, Search, Moon, Sun } from "lucide-react";
 import { useUi } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
 import { cn } from "@/lib/utils";
+import { oppositeTheme } from "@/lib/themes";
 
 /**
  * Sun in dark mode, moon in light — but both are always in the HTML and CSS
@@ -42,7 +43,7 @@ export function MobileNav() {
         label="Search"
       />
       <Button
-        onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+        onClick={() => setTheme(oppositeTheme(resolvedTheme))}
         icon={ThemeIcon}
         label="Theme"
       />

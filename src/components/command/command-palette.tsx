@@ -11,6 +11,8 @@ import {
   Sun,
   Moon,
   Monitor,
+  Sunrise,
+  Sunset,
   FileText,
   FolderGit2,
   CornerDownLeft,
@@ -82,6 +84,8 @@ export function CommandPalette() {
       { id: "zen", group: "Commands", label: "Toggle Zen mode", keywords: "focus fullscreen", icon: Maximize2, action: toggleZen },
       { id: "theme-light", group: "Commands", label: "Theme: Light", icon: Sun, action: () => setTheme("light") },
       { id: "theme-dark", group: "Commands", label: "Theme: Dark", icon: Moon, action: () => setTheme("dark") },
+      { id: "theme-warm-light", group: "Commands", label: "Theme: Warm Light", keywords: "orange cream", icon: Sunrise, action: () => setTheme("warm-light") },
+      { id: "theme-warm-dark", group: "Commands", label: "Theme: Warm Dark", keywords: "orange black", icon: Sunset, action: () => setTheme("warm-dark") },
       { id: "theme-system", group: "Commands", label: "Theme: System", icon: Monitor, action: () => setTheme("system") },
     ];
     if (repoFullName) {

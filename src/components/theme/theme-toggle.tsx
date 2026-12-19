@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useTheme } from "next-themes";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun, Sunrise, Sunset } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 const OPTIONS = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
+  { value: "warm-light", label: "Warm Light", icon: Sunrise },
+  { value: "warm-dark", label: "Warm Dark", icon: Sunset },
   { value: "system", label: "System", icon: Monitor },
 ] as const;
 
