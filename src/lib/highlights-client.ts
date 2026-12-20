@@ -33,6 +33,16 @@ export async function recolorHighlight(id: string, color: HighlightColor): Promi
   if (!res.ok) throw new Error("Failed to update highlight");
 }
 
+/** Set (or, with null / empty, remove) a highlight's note. */
+export async function updateHighlightNote(id: string, note: string | null): Promise<void> {
+  const res = await fetch("/api/highlights", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id, note }),
+  });
+  if (!res.ok) throw new Error("Failed to save note");
+}
+
 export async function deleteHighlight(id: string): Promise<void> {
   const res = await fetch("/api/highlights", {
     method: "DELETE",

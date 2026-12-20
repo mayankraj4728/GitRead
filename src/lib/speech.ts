@@ -205,7 +205,8 @@ export const READABLE_BLOCKS =
   "p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, th, dd, dt";
 
 /** Regions we never read (code, diagrams, PDF embeds break as speech). */
-const NON_READABLE = "pre, .mermaid, .mermaid-src, .code-block-header, .pdf-embed";
+// `.nb-output`: notebook cell outputs (tables, logs) aren't prose to narrate.
+const NON_READABLE = "pre, .mermaid, .mermaid-src, .code-block-header, .pdf-embed, .nb-output";
 
 /**
  * Collect readable block elements from the article root, in document order,

@@ -64,6 +64,7 @@ export default async function DocPage({ params }: Props) {
     <ReaderView
       doc={doc}
       restoreTo={saved?.scrollPct ?? null}
+      completed={!!saved?.completedAt}
       bookmarked={bookmarked}
       highlights={highlights}
     />

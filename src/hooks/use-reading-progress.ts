@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { postProgress } from "@/lib/progress-client";
+import { COMPLETE_AT } from "@/lib/lessons";
+import { useCourse, wasUnmarked } from "@/stores/course";
 
 interface Options {
   repoFullName: string;
@@ -10,6 +12,13 @@ interface Options {
   /** Restore to this fraction (0–1) on mount, if provided. */
   restoreTo?: number | null;
   activeHeadingId?: string | null;
+  /**
+   * This document is a lesson: mark it complete once its end is reached (or
+   * on open, when it's too short to scroll at all).
+   */
+  trackCompletion?: boolean;
+  /** Server's answer for "already completed" — used until the store loads. */
+  initiallyDone?: boolean;
 }
 
 /**
@@ -22,12 +31,51 @@ export function useReadingProgress({
   title,
   restoreTo,
   activeHeadingId,
+  trackCompletion = false,
+  initiallyDone = false,
 }: Options): number {
   const [progress, setProgress] = useState(0);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headingRef = useRef<string | null>(activeHeadingId ?? null);
   const progressRef = useRef(0);
   headingRef.current = activeHeadingId ?? null;
+  const trackRef = useRef(trackCompletion);
+  trackRef.current = trackCompletion;
+  const initiallyDoneRef = useRef(initiallyDone);
+  initiallyDoneRef.current = initiallyDone;
+
+  /**
+   * Should this save also mark the lesson complete? Only once (not if it's
+   * already done or the reader un-marked it), and only when the end has
+   * really been reached. A page that can't scroll counts as read once its
+   * images have loaded — before that it may just look short.
+   */
+  const reachedEnd = (): boolean => {
+    if (!trackRef.current) return false;
+    const st = useCourse.getState();
+    const done = st.seeded[repoFullName]
+      ? !!st.done[repoFullName]?.has(filePath)
+      : initiallyDoneRef.current;
+    if (done || wasUnmarked(repoFullName, filePath)) return false;
+    if (progressRef.current >= COMPLETE_AT) return true;
+    const el = document.documentElement;
+    const scrollable = el.scrollHeight - el.clientHeight > 0;
+    return !scrollable && Array.from(document.images).every((img) => img.complete);
+  };
+  /** Progress payload for this doc, marking it complete if the end was reached. */
+  const progressPayload = (scrollPct: number) => {
+    const completed = reachedEnd();
+    if (completed) useCourse.getState().setDone(repoFullName, filePath, true);
+    return {
+      type: "progress" as const,
+      repoFullName,
+      filePath,
+      title,
+      scrollPct,
+      headingId: headingRef.current,
+      ...(completed ? { completed: true } : {}),
+    };
+  };
 
   // Track scroll, throttled to one update per animation frame.
   useEffect(() => {
@@ -72,14 +120,7 @@ export function useReadingProgress({
   useEffect(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      postProgress({
-        type: "progress",
-        repoFullName,
-        filePath,
-        title,
-        scrollPct: progress,
-        headingId: headingRef.current,
-      });
+      postProgress(progressPayload(progress));
     }, 1000);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -89,14 +130,7 @@ export function useReadingProgress({
   // Also persist when the tab is hidden or the page is unloading.
   useEffect(() => {
     const flush = () => {
-      postProgress({
-        type: "progress",
-        repoFullName,
-        filePath,
-        title,
-        scrollPct: progressRef.current,
-        headingId: headingRef.current,
-      });
+      postProgress(progressPayload(progressRef.current));
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();

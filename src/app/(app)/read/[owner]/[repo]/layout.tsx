@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { auth } from "@/lib/auth";
 import { getRepoBundle } from "@/lib/reader";
+import { getCompletedPaths, recordLessonCount } from "@/lib/course";
 import {
   UnauthenticatedError,
   RepoNotFoundError,
@@ -32,12 +35,33 @@ export default async function ReadLayout({ children, params }: Props) {
     return <RepoError kind="error" repo={`${owner}/${name}`} />;
   }
 
+  // Progress is decoration — never let it take the reader down.
+  const [completed, session] = await Promise.all([
+    getCompletedPaths(bundle.slug).catch(() => [] as string[]),
+    auth(),
+  ]);
+
+  // Remember this repo's lesson count for the dashboard's course progress —
+  // after the response, so it never delays the page. (`after` can't read the
+  // session cookie itself, hence the id captured here.)
+  const userId = session?.user?.id;
+  const { slug, lessonCount } = bundle;
+  if (userId && lessonCount > 0) {
+    after(() =>
+      recordLessonCount(userId, slug, lessonCount).catch((err) =>
+        console.warn("[course] couldn't record lesson count:", err),
+      ),
+    );
+  }
+
   return (
     <ReaderShell
       repo={bundle.repo}
       slug={bundle.slug}
       tree={bundle.tree}
       count={bundle.fileCount}
+      lessonCount={bundle.lessonCount}
+      completed={completed}
     >
       {children}
     </ReaderShell>

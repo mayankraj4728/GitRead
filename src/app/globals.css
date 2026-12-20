@@ -822,6 +822,16 @@ body.zen .reader-main {
   border-color: color-mix(in srgb, var(--hl) 65%, transparent);
 }
 
+/* A highlight with a note: dotted underline (no layout shift); the note
+   itself shows as a tooltip on hover and in the menu on click. */
+.prose-reader mark.reader-highlight[data-note] {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+  text-decoration-color: color-mix(in srgb, var(--hl) 85%, var(--color-foreground));
+}
+
 /* ── Read-aloud: the block currently being spoken ────────────────── */
 .prose-reader .reader-speaking {
   position: relative;
@@ -830,6 +840,75 @@ body.zen .reader-main {
   /* Bleed the tint slightly past the text so it reads as a soft band. */
   box-shadow: 0 0 0 0.35em color-mix(in oklch, var(--color-accent) 12%, transparent);
   transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* ── Jupyter notebooks (src/lib/notebook.ts) ─────────────────── */
+.prose-reader .nb-cell {
+  margin: 1.6em 0;
+}
+.prose-reader .nb-prompt {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.72rem;
+  color: var(--color-muted-foreground);
+  user-select: none;
+}
+/* The code sits right under its "In [n]:" prompt. */
+.prose-reader .nb-cell > .code-block,
+.prose-reader .nb-cell > pre.shiki {
+  margin-top: 0.3em;
+  margin-bottom: 0;
+}
+.prose-reader .nb-output {
+  margin-top: 0.6em;
+  padding-left: 0.9em;
+  border-left: 2px solid var(--color-border);
+  overflow-x: auto;
+}
+.prose-reader .nb-output > :first-child {
+  margin-top: 0;
+}
+.prose-reader .nb-output pre {
+  margin: 0.4em 0;
+  padding: 0.65em 0.9em;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-x: auto;
+}
+.prose-reader .nb-output pre.nb-stderr {
+  background: color-mix(in oklch, var(--color-warning) 10%, var(--color-surface));
+}
+.prose-reader .nb-output pre.nb-error {
+  background: color-mix(in oklch, var(--color-danger) 10%, var(--color-surface));
+  border-left: 3px solid var(--color-danger);
+}
+/* Plots are drawn for a white page; keep them legible in dark themes. */
+.prose-reader .nb-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5em 0;
+  border-radius: 6px;
+  background: #fff;
+}
+.prose-reader .nb-html {
+  margin: 0.5em 0;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  overflow-x: auto;
+}
+.prose-reader .nb-html table {
+  width: auto;
+  margin: 0.4em 0;
+  font-size: 0.82rem;
+}
+.prose-reader .nb-html :where(th, td) {
+  padding: 0.35em 0.75em;
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* ── Binary / non-previewable file placeholder ───────────────── */

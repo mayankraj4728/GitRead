@@ -5,6 +5,8 @@ export interface ProgressPayload {
   title: string;
   scrollPct?: number;
   headingId?: string | null;
+  /** The reader reached the end of a lesson (sticky on the server). */
+  completed?: boolean;
 }
 
 /**
@@ -23,4 +25,22 @@ export function postProgress(data: ProgressPayload): void {
   } catch {
     /* ignore */
   }
+}
+
+/**
+ * Explicitly mark a lesson as done / not done. Unlike `postProgress` this is
+ * awaited (the UI updates optimistically and reverts if it fails).
+ */
+export async function setLessonComplete(input: {
+  repoFullName: string;
+  filePath: string;
+  title: string;
+  done: boolean;
+}): Promise<void> {
+  const res = await fetch("/api/progress", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "complete", ...input }),
+  });
+  if (!res.ok) throw new Error("Failed to update lesson");
 }

@@ -15,12 +15,15 @@ export const cacheKeys = {
   repoHead: (fullName: string, ref: string) => `${VERSION}:head:${fullName}:${ref}`,
   // Content keys are pinned to a commit sha so a push naturally invalidates them.
   tree: (fullName: string, sha: string) => `${VERSION}:tree:${fullName}:${sha}`,
+  // "f2": files over 1 MiB used to be cached as "" (GitHub sends no inline
+  // content for them) — the bump drops those empty entries.
   file: (fullName: string, sha: string, path: string) =>
-    `${VERSION}:file:${fullName}:${sha}:${path}`,
+    `${VERSION}:file:f2:${fullName}:${sha}:${path}`,
   // The fully-rendered document (Shiki-highlighted HTML + TOC), pinned to the
   // sha. Caching this skips re-running the markdown/Shiki pipeline on repeat loads.
+  // "r2": notebooks now render as documents (were cached as raw JSON code).
   doc: (fullName: string, sha: string, path: string) =>
-    `${VERSION}:doc:${fullName}:${sha}:${path}`,
+    `${VERSION}:doc:r2:${fullName}:${sha}:${path}`,
   searchIndex: (fullName: string, sha: string) => `${VERSION}:sindex:${fullName}:${sha}`,
 } as const;
 

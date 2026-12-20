@@ -3,12 +3,13 @@
 import { useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, FileText, Folder, FolderOpen } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen } from "lucide-react";
 import { useVirtualWindow } from "@/hooks/use-virtual-window";
 import { cn, fileToTitle } from "@/lib/utils";
+import { isLessonPath, type FolderProgress } from "@/lib/lessons";
+import { FileIcon, FolderCount } from "./tree-progress";
 import type { TreeNode } from "@/types";
 
-const MARKDOWN_EXT = new Set(["md", "mdx", "markdown"]);
 const ROW_H = 32;
 const INDENT = 12;
 
@@ -19,7 +20,7 @@ interface FlatRow {
 
 function displayName(node: TreeNode): string {
   if (node.type === "dir") return node.name;
-  return node.ext && MARKDOWN_EXT.has(node.ext) ? fileToTitle(node.name) : node.name;
+  return isLessonPath(node.path) ? fileToTitle(node.name) : node.name;
 }
 
 /** Flatten only the currently-visible rows (children of expanded folders). */
@@ -40,13 +41,24 @@ interface Props {
   isOpen: (path: string) => boolean;
   onToggle: (path: string) => void;
   scrollRef: React.RefObject<HTMLElement | null>;
+  completed: ReadonlySet<string>;
+  progress: ReadonlyMap<string, FolderProgress>;
 }
 
 /**
  * Virtualized file tree for large repositories: only visible rows are flattened
  * and only on-screen rows are rendered, so thousands of files stay smooth.
  */
-export function VirtualFileTree({ tree, base, activePath, isOpen, onToggle, scrollRef }: Props) {
+export function VirtualFileTree({
+  tree,
+  base,
+  activePath,
+  isOpen,
+  onToggle,
+  scrollRef,
+  completed,
+  progress,
+}: Props) {
   const router = useRouter();
   const rows = useMemo(() => flattenVisible(tree, isOpen), [tree, isOpen]);
   const { start, end, paddingTop, totalHeight } = useVirtualWindow(scrollRef, {
@@ -77,7 +89,7 @@ export function VirtualFileTree({ tree, base, activePath, isOpen, onToggle, scro
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                <FileText className="size-4 shrink-0 opacity-70" />
+                <FileIcon done={completed.has(node.path)} />
                 <span className="truncate">{displayName(node)}</span>
               </Link>
             );
@@ -98,6 +110,7 @@ export function VirtualFileTree({ tree, base, activePath, isOpen, onToggle, scro
                 <Folder className="size-4 shrink-0 opacity-70" />
               )}
               <span className="truncate font-medium">{node.name}</span>
+              <FolderCount progress={progress.get(node.path)} />
             </button>
           );
         })}

@@ -6,6 +6,8 @@ export interface NavFile {
   path: string;
   name: string;
   isMarkdown: boolean;
+  /** Markdown or notebook — counts toward course progress. */
+  isLesson: boolean;
 }
 
 interface ReaderNavState {

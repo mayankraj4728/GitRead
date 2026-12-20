@@ -3,6 +3,7 @@
 import { useMemo, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { usePersistedSet } from "@/hooks/use-persisted-set";
+import { folderProgress } from "@/lib/lessons";
 import { FileTreeNode } from "./file-tree-node";
 import { VirtualFileTree } from "./virtual-file-tree";
 import type { TreeNode } from "@/types";
@@ -15,7 +16,11 @@ interface Props {
   repoFullName: string; // "owner/name"
   /** Scroll container that wraps the tree — required for virtualization. */
   scrollRef?: React.RefObject<HTMLElement | null>;
+  /** Completed lesson paths (✓ on files, "done/total" on folders). */
+  completed?: ReadonlySet<string>;
 }
+
+const NONE: ReadonlySet<string> = new Set();
 
 /** Ancestor dir paths of the active file, so its folders start expanded. */
 function ancestorsOf(path: string): string[] {
@@ -40,7 +45,7 @@ function countNodes(nodes: TreeNode[]): number {
   return n;
 }
 
-export function FileTree({ tree, repoFullName, scrollRef }: Props) {
+export function FileTree({ tree, repoFullName, scrollRef, completed = NONE }: Props) {
   const pathname = usePathname();
   const base = `/read/${repoFullName}`;
   const activePath = pathname.startsWith(base + "/")
@@ -51,6 +56,7 @@ export function FileTree({ tree, repoFullName, scrollRef }: Props) {
   const { has, toggle } = usePersistedSet(`gitread:tree:${repoFullName}`, initialOpen);
 
   const total = useMemo(() => countNodes(tree), [tree]);
+  const progress = useMemo(() => folderProgress(tree, completed), [tree, completed]);
   const localRef = useRef<HTMLElement>(null);
   const effectiveScrollRef = scrollRef ?? localRef;
 
@@ -64,6 +70,8 @@ export function FileTree({ tree, repoFullName, scrollRef }: Props) {
         isOpen={has}
         onToggle={toggle}
         scrollRef={effectiveScrollRef}
+        completed={completed}
+        progress={progress}
       />
     );
   }
@@ -80,6 +88,8 @@ export function FileTree({ tree, repoFullName, scrollRef }: Props) {
           activePath={activePath}
           isOpen={has}
           onToggle={toggle}
+          completed={completed}
+          progress={progress}
         />
       ))}
     </nav>

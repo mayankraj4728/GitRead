@@ -24,6 +24,7 @@ export async function getHighlights(
     suffix: r.suffix,
     occurrence: r.occurrence,
     color: r.color as HighlightColor,
+    note: r.note,
     sha: r.sha,
     createdAt: r.createdAt.toISOString(),
   }));

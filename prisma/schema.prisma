@@ -28,6 +28,7 @@ model User {
   bookmarks    Bookmark[]
   favorites    Favorite[]
   highlights   Highlight[]
+  courseStats  CourseStat[]
 }
 
 model Account {
@@ -98,12 +99,31 @@ model ReadingProgress {
   title        String?
   scrollPct    Float    @default(0)
   headingId    String?
+  /// When the lesson was finished. Sticky — unlike scrollPct it is NOT
+  /// lowered by scrolling back up; only an explicit "mark as not done" clears it.
+  completedAt  DateTime?
   updatedAt    DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, repoFullName, filePath])
   @@index([userId, updatedAt])
+}
+
+/// How many lessons (Markdown + notebook files) a repo has, as last seen in
+/// the reader — the "of N" for course progress on the dashboard, which can't
+/// afford to fetch every repo's file tree from GitHub.
+model CourseStat {
+  id           String   @id @default(cuid())
+  userId       String
+  /// App slug, same as ReadingProgress.repoFullName ("owner/name" or "owner/name~ref").
+  repoFullName String
+  lessonCount  Int
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, repoFullName])
 }
 
 /// History of opened documents.

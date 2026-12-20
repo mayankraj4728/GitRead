@@ -103,7 +103,7 @@ export function CommandPalette() {
       ? files.map((f) => ({
           id: `file:${f.path}`,
           group: "Files",
-          label: f.isMarkdown ? fileToTitle(f.name) : f.name,
+          label: f.isLesson ? fileToTitle(f.name) : f.name,
           sublabel: f.path,
           icon: FileText,
           action: go(`/read/${repoFullName}/${f.path}`),

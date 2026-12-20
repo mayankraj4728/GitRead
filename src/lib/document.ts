@@ -4,7 +4,7 @@ import type { ShikiTransformer } from "shiki";
 import { rawUrl } from "@/lib/github/content.service";
 import type { DocPayload } from "@/types";
 
-export type DocKind = "markdown" | "code" | "image" | "pdf" | "binary";
+export type DocKind = "markdown" | "notebook" | "code" | "image" | "pdf" | "binary";
 
 const MARKDOWN_EXTS = new Set(["md", "mdx", "markdown"]);
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "bmp", "ico", "avif"]);
@@ -43,6 +43,7 @@ export function classify(path: string): DocKind {
   const base = basename(path).toLowerCase();
   const ext = base.includes(".") ? (base.split(".").pop() as string) : "";
   if (MARKDOWN_EXTS.has(ext)) return "markdown";
+  if (ext === "ipynb") return "notebook";
   if (IMAGE_EXTS.has(ext)) return "image";
   if (ext === "pdf") return "pdf";
   if (BINARY_EXTS.has(ext)) return "binary";
@@ -155,10 +156,14 @@ export function renderPdfDoc(path: string, ctx: Ctx): DocPayload {
 }
 
 /** Render a graceful placeholder for binary / non-previewable files. */
-export function renderBinaryDoc(path: string, ctx: Ctx): DocPayload {
+export function renderBinaryDoc(
+  path: string,
+  ctx: Ctx,
+  reason = "This file can't be previewed as text.",
+): DocPayload {
   const name = basename(path);
   const gh = `https://github.com/${ctx.repoFullName}/blob/${ctx.sha}/${path}`;
-  const html = `<div class="binary-doc"><p>This file can't be previewed as text.</p><p><a href="${escapeAttr(gh)}" target="_blank" rel="noreferrer">View “${escapeHtml(name)}” on GitHub →</a></p></div>`;
+  const html = `<div class="binary-doc"><p>${escapeHtml(reason)}</p><p><a href="${escapeAttr(gh)}" target="_blank" rel="noreferrer">View “${escapeHtml(name)}” on GitHub →</a></p></div>`;
   return {
     repoFullName: ctx.repoFullName,
     path,
