@@ -59,26 +59,59 @@ function createIoRedisStore(): CacheStore | null {
   if (!url) return null;
 
   const client = new IoRedis(url, {
-    maxRetriesPerRequest: 2,
     lazyConnect: false,
-    // Don't crash the process if Redis is briefly unavailable.
-    retryStrategy: (times) => (times > 5 ? null : Math.min(times * 200, 2000)),
+    // Keep reconnecting forever (backoff capped at 2 s). This used to give up
+    // after 5 tries (~3 s) and then stayed closed for good — so starting the
+    // app before Redis, or restarting Redis, silently turned caching off
+    // until the server itself was restarted.
+    retryStrategy: (times) => Math.min(times * 200, 2000),
+    // Never let a cache call hang a request: one reconnect attempt per queued
+    // command, and a hard cap on how long any single command may take.
+    maxRetriesPerRequest: 1,
+    commandTimeout: 1000,
   });
-  client.on("error", (err) => {
-    // Cache layer already tolerates failures; log so a misconfig is visible.
-    console.warn("[redis] connection error:", err.message);
+
+  // Log once per outage (not on every retry), and say when it's back.
+  let down = false;
+  client.on("error", (err: Error & { code?: string }) => {
+    if (down) return;
+    down = true;
+    console.warn(
+      `[redis] unavailable (${err.code ?? (err.message || "error")}) — caching paused, reconnecting in the background`,
+    );
   });
+  client.on("ready", () => {
+    if (down) console.log("[redis] reconnected — caching resumed");
+    down = false;
+  });
+
+  // Requests that arrive while the very first connection is still being made
+  // wait for it briefly (once, max 500 ms) instead of skipping the cache.
+  const firstConnect = new Promise<void>((resolve) => {
+    client.once("ready", () => resolve());
+    setTimeout(resolve, 500);
+  });
+
+  /** While Redis is down, skip it instantly — `cached()` then just computes. */
+  async function connected(): Promise<void> {
+    await firstConnect;
+    if (client.status !== "ready") throw new Error("redis not connected");
+  }
 
   return {
     backend: "ioredis",
     async get(key) {
+      await connected();
       return client.get(key);
     },
     async set(key, value, ttlSeconds) {
+      await connected();
       await client.set(key, value, "EX", ttlSeconds);
     },
     async del(keys) {
-      if (keys.length) await client.del(...keys);
+      if (!keys.length) return;
+      await connected();
+      await client.del(...keys);
     },
   };
 }

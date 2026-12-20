@@ -14,8 +14,8 @@ export async function GET(req: NextRequest) {
   const { name, ref } = parseRepoSegment(segment);
 
   try {
-    const { octokit } = await requireOctokit();
-    const repo = await getRepo(owner, name, octokit);
+    const { userId, octokit } = await requireOctokit();
+    const repo = await getRepo(owner, name, userId, octokit);
     const sha = await getHeadSha(owner, name, ref ?? repo.defaultBranch, octokit);
     return Response.json({ sha });
   } catch (err) {

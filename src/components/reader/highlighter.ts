@@ -12,6 +12,7 @@
  */
 
 import type { HighlightColor } from "@/types";
+import { READABLE_BLOCKS } from "@/lib/speech";
 
 export interface HighlightAnchor {
   /** The highlighted text (exact slice of the article's textContent). */
@@ -129,12 +130,33 @@ export function resolveAnchor(
   return null;
 }
 
+/** Text, or an element laid out inline (part of a line of text, not a block). */
+function isInlineFlow(n: Node): boolean {
+  if (n.nodeType === Node.TEXT_NODE) return true;
+  return n instanceof HTMLElement && getComputedStyle(n).display.startsWith("inline");
+}
+
+function createMark(id: string, color: HighlightColor): HTMLElement {
+  const mark = document.createElement("mark");
+  mark.className = "reader-highlight";
+  mark.dataset.highlightId = id;
+  mark.dataset.color = color;
+  return mark;
+}
+
 /**
  * Wrap the text between global offsets [start, end) in
- * `<mark data-highlight-id data-color>` elements — one per intersected text
- * node (a selection can span bold/links/list items, which are separate
- * nodes). Returns false (and wraps nothing) if the range touches forbidden
- * regions, e.g. an anchor that drifted into a code block after a push.
+ * `<mark data-highlight-id data-color>` elements. Returns false (and wraps
+ * nothing) if the range touches forbidden regions, e.g. an anchor that
+ * drifted into a code block after a push.
+ *
+ * One mark per text node made a sentence containing `code`, **bold** or a
+ * link into several marks — each with its own rounded ends, and the slice
+ * inside inline code drawn at the code font's smaller height — so the band
+ * looked broken. Instead, inline elements the highlight fully covers are
+ * wrapped whole, and adjacent covered siblings share ONE mark, giving one
+ * continuous band per run of inline content (blocks like paragraphs and list
+ * items still get their own mark — a <mark> can't contain a block).
  */
 function wrapRange(
   root: HTMLElement,
@@ -167,18 +189,106 @@ function wrapRange(
     if (t.node.parentElement?.closest(FORBIDDEN)) return false;
   }
 
+  // 1) Split the boundary text nodes so the covered text is whole nodes.
+  const covered = new Set<Text>();
+  const coveredList: Text[] = [];
   for (const t of targets) {
     let node = t.node;
     if (t.s > 0) node = node.splitText(t.s);
     if (t.e - t.s < node.data.length) node.splitText(t.e - t.s);
-    // Skip whitespace-only slivers (gaps between paragraphs/list items).
-    if (!node.data.trim()) continue;
-    const mark = document.createElement("mark");
-    mark.className = "reader-highlight";
-    mark.dataset.highlightId = id;
-    mark.dataset.color = color;
-    node.parentNode?.insertBefore(mark, node);
-    mark.appendChild(node);
+    covered.add(node);
+    coveredList.push(node);
+  }
+
+  // 2) From each covered text node, climb to the outermost inline element
+  //    whose text is ALL covered — that whole element joins the highlight.
+  const climbable = new Map<Element, boolean>();
+  const canClimbInto = (el: HTMLElement): boolean => {
+    const cached = climbable.get(el);
+    if (cached !== undefined) return cached;
+    let ok =
+      el !== root &&
+      root.contains(el) &&
+      !el.matches(FORBIDDEN) &&
+      getComputedStyle(el).display.startsWith("inline");
+    if (ok) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let any = false;
+      while (walker.nextNode()) {
+        any = true;
+        if (!covered.has(walker.currentNode as Text)) {
+          ok = false;
+          break;
+        }
+      }
+      ok = ok && any;
+    }
+    climbable.set(el, ok);
+    return ok;
+  };
+
+  const units: Node[] = [];
+  for (const text of coveredList) {
+    let unit: Node = text;
+    for (let p = unit.parentNode; p instanceof HTMLElement && canClimbInto(p); p = p.parentNode) {
+      unit = p;
+    }
+    // Text in one element arrives contiguously, so duplicates are adjacent.
+    if (units[units.length - 1] !== unit) units.push(unit);
+  }
+  // Drop units nested inside another unit (e.g. MathML text under a KaTeX
+  // span that was wrapped whole) so nothing is wrapped twice.
+  const unitSet = new Set<Node>(units);
+  const topUnits = units.filter((u) => {
+    for (let a = u.parentNode; a && a !== root; a = a.parentNode) {
+      if (unitSet.has(a)) return false;
+    }
+    return true;
+  });
+  const topSet = new Set<Node>(topUnits);
+
+  // 3) Group runs of adjacent sibling units into one mark each. Text-free
+  //    inline nodes between them (<br>, <img>, comments) ride along.
+  const isTextlessInline = (n: Node): boolean =>
+    n.nodeType === Node.COMMENT_NODE ||
+    (n instanceof HTMLElement &&
+      !n.textContent &&
+      !n.matches(FORBIDDEN) &&
+      getComputedStyle(n).display.startsWith("inline"));
+
+  const done = new Set<Node>();
+  for (const unit of topUnits) {
+    if (done.has(unit)) continue;
+    done.add(unit);
+    const group: Node[] = [unit];
+    for (let s = unit.nextSibling; s; s = s.nextSibling) {
+      if (topSet.has(s)) {
+        group.push(s);
+        done.add(s);
+      } else if (isTextlessInline(s)) {
+        group.push(s);
+      } else {
+        break;
+      }
+    }
+    // Don't let trailing <br>/comments hang off the end of the mark.
+    while (group.length > 1 && !topSet.has(group[group.length - 1])) group.pop();
+
+    const parent = unit.parentNode;
+    // A <mark> can't live inside SVG/MathML (it wouldn't render there).
+    if (!(parent instanceof HTMLElement)) continue;
+    // Whitespace-only run: paint it when it's a space between inline content
+    // (e.g. between `code` and **bold** cut mid-word) so the band has no
+    // hole, but not when it's a gap between blocks (newline between <li>s).
+    if (!group.some((n) => n.textContent?.trim())) {
+      const before = group[0].previousSibling;
+      const after = group[group.length - 1].nextSibling;
+      if (!before || !after || !isInlineFlow(before) || !isInlineFlow(after)) continue;
+    }
+
+    const mark = createMark(id, color);
+    parent.insertBefore(mark, unit);
+    for (const n of group) mark.appendChild(n);
   }
   return true;
 }
@@ -193,6 +303,27 @@ export function applyHighlight(
   const range = resolveAnchor(root, anchor);
   if (!range) return false;
   return wrapRange(root, range.start, range.end, id, color);
+}
+
+/**
+ * Plain text of a painted highlight. Marks in the same block (paragraph, list
+ * item, …) are joined directly — they're adjacent pieces of one run of text —
+ * while marks in different blocks are separated by `blockSep`. Joining every
+ * mark with "" glued paragraphs together; joining with " " split words that
+ * were partly formatted (multi**step** → "multi step").
+ */
+export function highlightText(root: HTMLElement, id: string, blockSep: string): string {
+  let out = "";
+  let prevBlock: Element | null | undefined;
+  root
+    .querySelectorAll<HTMLElement>(`mark[data-highlight-id="${CSS.escape(id)}"]`)
+    .forEach((mark) => {
+      const block = mark.closest(READABLE_BLOCKS);
+      if (prevBlock !== undefined && block !== prevBlock) out += blockSep;
+      out += mark.textContent ?? "";
+      prevBlock = block;
+    });
+  return out;
 }
 
 /** Update the color of an already-painted highlight. */

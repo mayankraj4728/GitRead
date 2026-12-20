@@ -6,7 +6,12 @@ const VERSION = "v1";
 export const cacheKeys = {
   repoList: (userId: string) => `${VERSION}:repos:${userId}`,
   starredList: (userId: string) => `${VERSION}:starred:${userId}`,
-  repoMeta: (fullName: string) => `${VERSION}:repo:${fullName}`,
+  // Per USER, on purpose: `getRepo()` is the access check for everything
+  // below. On a miss it asks GitHub with this user's own token (404 → no
+  // access). If this key were shared, a second user would get the first
+  // user's cached answer and then read a private repo's head/tree/doc keys —
+  // which ARE shared (they're only reachable after this check passes).
+  repoMeta: (userId: string, fullName: string) => `${VERSION}:repo:${userId}:${fullName}`,
   repoHead: (fullName: string, ref: string) => `${VERSION}:head:${fullName}:${ref}`,
   // Content keys are pinned to a commit sha so a push naturally invalidates them.
   tree: (fullName: string, sha: string) => `${VERSION}:tree:${fullName}:${sha}`,
