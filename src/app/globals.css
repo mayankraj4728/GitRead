@@ -812,6 +812,15 @@ body.zen .reader-main {
 .prose-reader mark.reader-highlight[data-color="blue"]   { --hl: oklch(0.75 0.13 245); }
 .prose-reader mark.reader-highlight[data-color="pink"]   { --hl: oklch(0.78 0.14 350); }
 .prose-reader mark.reader-highlight[data-color="orange"] { --hl: oklch(0.78 0.15 60); }
+/* A highlight wraps inline code / keys whole (see highlighter.ts). Their own
+   opaque chip background would punch a hole in the band, so inside a
+   highlight they go see-through and keep only a tinted outline. */
+.prose-reader mark.reader-highlight :where(code, kbd) {
+  background: transparent;
+  /* srgb + transparent keeps the outline the highlight's own hue (an oklch
+     mix with the border color drifted yellow toward teal). */
+  border-color: color-mix(in srgb, var(--hl) 65%, transparent);
+}
 
 /* ── Read-aloud: the block currently being spoken ────────────────── */
 .prose-reader .reader-speaking {

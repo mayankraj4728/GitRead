@@ -9,6 +9,7 @@ import {
   setHighlightColor,
   setHighlightId,
   removeHighlightMarks,
+  highlightText,
   type HighlightAnchor,
 } from "./highlighter";
 import { createHighlight, recolorHighlight, deleteHighlight } from "@/lib/highlights-client";
@@ -176,13 +177,7 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
   const copyText = () => {
     const root = rootRef.current;
     if (!root || !menu) return;
-    const text =
-      menu.mode === "new"
-        ? menu.anchor.text
-        : Array.from(
-            root.querySelectorAll(`mark[data-highlight-id="${CSS.escape(menu.id)}"]`),
-            (m) => m.textContent ?? "",
-          ).join("");
+    const text = menu.mode === "new" ? menu.anchor.text : highlightText(root, menu.id, "\n");
     navigator.clipboard.writeText(text).then(() => toast.success("Copied to clipboard"));
     setMenu(null);
     window.getSelection()?.removeAllRanges();
@@ -196,11 +191,7 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
       // Block-aware: multi-point / multi-paragraph selections breathe between blocks.
       readSelectionRange(root, menu.range);
     } else {
-      const text = Array.from(
-        root.querySelectorAll(`mark[data-highlight-id="${CSS.escape(menu.id)}"]`),
-        (m) => m.textContent ?? "",
-      ).join(" ");
-      readSelection(text);
+      readSelection(highlightText(root, menu.id, " "));
     }
     setMenu(null);
     window.getSelection()?.removeAllRanges();
