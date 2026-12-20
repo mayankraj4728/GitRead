@@ -27,17 +27,40 @@ export interface RepoBundle {
   entryPath: string | null;
 }
 
-/** List the signed-in user's repositories (cached). */
-export async function getMyRepos(): Promise<Repo[]> {
+/**
+ * List the signed-in user's repositories (Redis-cached). Wrapped in React
+ * `cache` so the several sections that need it in one render (dashboard
+ * Favorites + Recent, library count + grid) share ONE lookup — without it
+ * each made its own Redis read, and on a cold cache its own GitHub fetch.
+ */
+export const getMyRepos = cache(async (): Promise<Repo[]> => {
   const { userId, octokit } = await requireOctokit();
   return listRepos(userId, octokit);
-}
+});
 
-/** List the repos the user has starred on GitHub (cached). */
-export async function getMyStarredRepos(): Promise<Repo[]> {
+/** List the repos the user has starred on GitHub (cached, per-request memoized). */
+export const getMyStarredRepos = cache(async (): Promise<Repo[]> => {
   const { userId, octokit } = await requireOctokit();
   return listStarredRepos(userId, octokit);
-}
+});
+
+/**
+ * Access-check + resolve a repo for this request: metadata (fetched with the
+ * user's own token — see `getRepo`) and the HEAD sha of `ref` (default branch
+ * when omitted). React `cache` shares it between the reader layout and the
+ * page, which previously each did the repo + head lookups separately.
+ */
+const resolveRepo = cache(async (owner: string, name: string, ref?: string) => {
+  const { userId, octokit } = await requireOctokit();
+  let repo: Repo;
+  try {
+    repo = await getRepo(owner, name, userId, octokit);
+  } catch (err) {
+    throw classifyGitHubError(err, `${owner}/${name}`);
+  }
+  const sha = await getHeadSha(owner, name, ref ?? repo.defaultBranch, octokit);
+  return { repo, sha, octokit };
+});
 
 /**
  * Load a repo's metadata + full file tree. Works for ANY repo the token can
@@ -47,14 +70,7 @@ export async function getMyStarredRepos(): Promise<Repo[]> {
  */
 export const getRepoBundle = cache(
   async (owner: string, name: string, ref?: string): Promise<RepoBundle> => {
-    const { octokit } = await requireOctokit();
-    let repo: Repo;
-    try {
-      repo = await getRepo(owner, name, octokit);
-    } catch (err) {
-      throw classifyGitHubError(err, `${owner}/${name}`);
-    }
-    const sha = await getHeadSha(owner, name, ref ?? repo.defaultBranch, octokit);
+    const { repo, sha, octokit } = await resolveRepo(owner, name, ref);
     const { tree, count, markdownCount } = await getFileTree(owner, name, sha, octokit);
     return {
       repo,
@@ -76,14 +92,7 @@ export const getRepoBundle = cache(
  */
 export const getDocument = cache(
   async (owner: string, name: string, path: string, ref?: string): Promise<DocPayload> => {
-    const { octokit } = await requireOctokit();
-    let repo: Repo;
-    try {
-      repo = await getRepo(owner, name, octokit);
-    } catch (err) {
-      throw classifyGitHubError(err, `${owner}/${name}`);
-    }
-    const sha = await getHeadSha(owner, name, ref ?? repo.defaultBranch, octokit);
+    const { repo, sha, octokit } = await resolveRepo(owner, name, ref);
     const slug = repoSlug(owner, name, ref, repo.defaultBranch);
     // Asset/raw-image URLs use owner/name; app identifier uses the slug.
     const assetCtx = { repoFullName: repo.fullName, sha };

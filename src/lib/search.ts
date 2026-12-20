@@ -115,8 +115,8 @@ export async function searchRepo(
   const query = q.trim().toLowerCase();
   if (query.length < 2) return { results: [], truncated: false };
 
-  const { octokit } = await requireOctokit();
-  const repo = await getRepo(owner, name, octokit);
+  const { userId, octokit } = await requireOctokit();
+  const repo = await getRepo(owner, name, userId, octokit);
   const sha = await getHeadSha(owner, name, ref ?? repo.defaultBranch, octokit);
   const index = await buildIndex(owner, name, sha, octokit);
 

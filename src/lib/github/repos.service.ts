@@ -55,14 +55,20 @@ export async function listStarredRepos(userId: string, octokit: Octokit): Promis
   });
 }
 
-/** Fetch a single repository's metadata. */
+/**
+ * Fetch a single repository's metadata — and, because it's cached per user
+ * and fetched with that user's token, the ACCESS CHECK every content path
+ * (reader, search, head poll) must pass before touching the shared
+ * sha-pinned head/tree/file/doc cache keys.
+ */
 export async function getRepo(
   owner: string,
   name: string,
+  userId: string,
   octokit: Octokit,
 ): Promise<Repo> {
   const fullName = `${owner}/${name}`;
-  return cached(cacheKeys.repoMeta(fullName), TTL.repoList, async () => {
+  return cached(cacheKeys.repoMeta(userId, fullName), TTL.repoList, async () => {
     const { data } = await withRetry(() => octokit.repos.get({ owner, repo: name }));
     return toRepo(data);
   });
