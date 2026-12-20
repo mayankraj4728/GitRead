@@ -19,6 +19,7 @@ import {
   remarkRewriteAssets,
 } from "./remark-plugins";
 import { rehypeExtractMermaid, rehypeCollectToc, transformerCodeChrome } from "./rehype-plugins";
+import { rehypeSanitizeHtml, rehypeHardenEmbeds, rehypeFixClobberedAnchors } from "./sanitize";
 import { estimateReading } from "./reading-time";
 import { fileToTitle } from "@/lib/utils";
 import type { DocPayload, TocItem } from "@/types";
@@ -72,8 +73,13 @@ export async function renderMarkdown(
     .use(remarkGithubAlerts)
     .use(remarkCodeMeta)
     .use(remarkRewriteAssets, { fullName: ctx.repoFullName, sha: ctx.sha, dir })
-    .use(remarkRehype, { allowDangerousHtml: true })
+    // No clobber prefix here: sanitizing adds it (once) to every id, so
+    // footnote ids end up "user-content-fn-1" exactly like GitHub's.
+    .use(remarkRehype, { allowDangerousHtml: true, clobberPrefix: "" })
     .use(rehypeRaw)
+    // Untrusted HTML is filtered here — before GitRead adds its own markup.
+    .use(rehypeSanitizeHtml)
+    .use(rehypeHardenEmbeds)
     .use(rehypeExtractMermaid)
     .use(rehypeSlug)
     .use(rehypeAutolinkHeadings, {
@@ -83,6 +89,7 @@ export async function renderMarkdown(
     .use(rehypeKatex)
     .use(rehypeShiki, shikiOptions)
     .use(rehypeCollectToc, toc)
+    .use(rehypeFixClobberedAnchors)
     .use(rehypeStringify, { allowDangerousHtml: true })
     .process(markdown);
 

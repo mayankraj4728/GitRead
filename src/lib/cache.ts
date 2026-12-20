@@ -21,9 +21,10 @@ export const cacheKeys = {
     `${VERSION}:file:f2:${fullName}:${sha}:${path}`,
   // The fully-rendered document (Shiki-highlighted HTML + TOC), pinned to the
   // sha. Caching this skips re-running the markdown/Shiki pipeline on repeat loads.
-  // "r2": notebooks now render as documents (were cached as raw JSON code).
+  // "r3": HTML is now sanitized — never serve pages rendered before that
+  // (r2: notebooks render as documents instead of raw JSON).
   doc: (fullName: string, sha: string, path: string) =>
-    `${VERSION}:doc:r2:${fullName}:${sha}:${path}`,
+    `${VERSION}:doc:r3:${fullName}:${sha}:${path}`,
   searchIndex: (fullName: string, sha: string) => `${VERSION}:sindex:${fullName}:${sha}`,
 } as const;
 
