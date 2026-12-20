@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { HIGHLIGHT_COLORS, type HighlightColor } from "@/types";
+import { HIGHLIGHT_COLORS, MAX_NOTE_CHARS, type HighlightColor } from "@/types";
 
 // Bound highlight size — a "highlight" of a whole page isn't meaningful and
 // only bloats storage. Context windows stay small by construction.
@@ -24,6 +24,7 @@ type Row = {
   suffix: string;
   occurrence: number;
   color: string;
+  note: string | null;
   sha: string;
   createdAt: Date;
 };
@@ -38,6 +39,7 @@ function serialize(r: Row) {
     suffix: r.suffix,
     occurrence: r.occurrence,
     color: r.color,
+    note: r.note,
     sha: r.sha,
     createdAt: r.createdAt.toISOString(),
   };
@@ -108,23 +110,44 @@ export async function POST(req: NextRequest) {
   return Response.json({ highlight: serialize(row) });
 }
 
-/** Change a highlight's color: { id, color }. */
+/**
+ * Update a highlight: { id, color?, note? }. Either field may be sent alone
+ * (recolor and note edits are separate actions); `note: null` or an empty
+ * string removes the note.
+ */
 export async function PATCH(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return new Response(null, { status: 401 });
 
-  let body: { id?: string; color?: string };
+  let body: { id?: string; color?: unknown; note?: unknown };
   try {
     body = await req.json();
   } catch {
     return new Response(null, { status: 400 });
   }
-  if (!body.id || !isColor(body.color)) return new Response(null, { status: 400 });
+  if (!body.id || typeof body.id !== "string") return new Response(null, { status: 400 });
+
+  const data: { color?: HighlightColor; note?: string | null } = {};
+  if (body.color !== undefined) {
+    if (!isColor(body.color)) return new Response(null, { status: 400 });
+    data.color = body.color;
+  }
+  if (body.note !== undefined) {
+    if (body.note !== null && typeof body.note !== "string") {
+      return new Response(null, { status: 400 });
+    }
+    const note = typeof body.note === "string" ? body.note.trim() : "";
+    if (note.length > MAX_NOTE_CHARS) return new Response(null, { status: 413 });
+    data.note = note || null;
+  }
+  if (data.color === undefined && data.note === undefined) {
+    return new Response(null, { status: 400 });
+  }
 
   // updateMany scoped to the user so nobody can touch someone else's row.
   const { count } = await prisma.highlight.updateMany({
     where: { id: body.id, userId: session.user.id },
-    data: { color: body.color },
+    data,
   });
   if (count === 0) return new Response(null, { status: 404 });
   return Response.json({ ok: true });

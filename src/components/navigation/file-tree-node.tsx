@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, FileText, Folder, FolderOpen } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen } from "lucide-react";
 import { cn, fileToTitle } from "@/lib/utils";
+import { isLessonPath, type FolderProgress } from "@/lib/lessons";
+import { FileIcon, FolderCount } from "./tree-progress";
 import type { TreeNode } from "@/types";
 
-const MARKDOWN_EXT = new Set(["md", "mdx", "markdown"]);
-
-/** Markdown files get a prettified title; other files keep their real name. */
+/** Lessons (Markdown, notebooks) get a prettified title; other files keep their real name. */
 function displayName(node: TreeNode): string {
-  return node.ext && MARKDOWN_EXT.has(node.ext) ? fileToTitle(node.name) : node.name;
+  return isLessonPath(node.path) ? fileToTitle(node.name) : node.name;
 }
 
 interface Props {
@@ -21,11 +21,22 @@ interface Props {
   activePath: string;
   isOpen: (path: string) => boolean;
   onToggle: (path: string) => void;
+  completed: ReadonlySet<string>;
+  progress: ReadonlyMap<string, FolderProgress>;
 }
 
 const INDENT = 12;
 
-export function FileTreeNode({ node, depth, base, activePath, isOpen, onToggle }: Props) {
+export function FileTreeNode({
+  node,
+  depth,
+  base,
+  activePath,
+  isOpen,
+  onToggle,
+  completed,
+  progress,
+}: Props) {
   const pad = { paddingLeft: `${depth * INDENT + 8}px` };
   const router = useRouter();
 
@@ -46,7 +57,7 @@ export function FileTreeNode({ node, depth, base, activePath, isOpen, onToggle }
             : "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}
       >
-        <FileText className="size-4 shrink-0 opacity-70" />
+        <FileIcon done={completed.has(node.path)} />
         <span className="truncate">{displayName(node)}</span>
       </Link>
     );
@@ -70,6 +81,7 @@ export function FileTreeNode({ node, depth, base, activePath, isOpen, onToggle }
           <Folder className="size-4 shrink-0 opacity-70" />
         )}
         <span className="truncate font-medium">{node.name}</span>
+        <FolderCount progress={progress.get(node.path)} />
       </button>
 
       <AnimatePresence initial={false}>
@@ -90,6 +102,8 @@ export function FileTreeNode({ node, depth, base, activePath, isOpen, onToggle }
                 activePath={activePath}
                 isOpen={isOpen}
                 onToggle={onToggle}
+                completed={completed}
+                progress={progress}
               />
             ))}
           </motion.div>

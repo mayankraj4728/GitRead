@@ -38,7 +38,7 @@ export function timeAgo(date: Date | string | number | null | undefined): string
 export function fileToTitle(path: string): string {
   const base = path.split("/").pop() ?? path;
   return base
-    .replace(/\.(md|mdx|markdown)$/i, "")
+    .replace(/\.(md|mdx|markdown|ipynb)$/i, "")
     .replace(/[-_]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()

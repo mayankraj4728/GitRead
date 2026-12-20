@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { isLessonPath } from "@/lib/lessons";
 
 // Cap reading history per user — the dashboard only shows the latest handful,
 // so keeping every doc a user ever opened just wastes storage.
@@ -33,12 +34,16 @@ export async function POST(req: NextRequest) {
   const userId = session.user.id;
 
   let body: {
-    type?: "open" | "progress";
+    type?: "open" | "progress" | "complete";
     repoFullName?: string;
     filePath?: string;
     title?: string;
     scrollPct?: number;
     headingId?: string | null;
+    /** type "progress": the reader reached the end of a lesson. */
+    completed?: boolean;
+    /** type "complete": explicit mark (true) / unmark (false) as done. */
+    done?: boolean;
   };
   try {
     body = await req.json();
@@ -63,8 +68,30 @@ export async function POST(req: NextRequest) {
     } catch {
       /* ignore */
     }
+  } else if (type === "complete") {
+    // Explicit "Mark as complete / not done" — lessons only.
+    if (!isLessonPath(filePath) || typeof body.done !== "boolean") {
+      return new Response(null, { status: 400 });
+    }
+    if (body.done) {
+      const completedAt = new Date();
+      await prisma.readingProgress.upsert({
+        where: key,
+        create: { userId, repoFullName, filePath, title: title ?? null, completedAt },
+        update: { completedAt },
+      });
+    } else {
+      // Unmarking never needs to create a row.
+      await prisma.readingProgress.updateMany({
+        where: { userId, repoFullName, filePath },
+        data: { completedAt: null },
+      });
+    }
   } else {
     const scrollPct = Math.max(0, Math.min(1, Number(body.scrollPct) || 0));
+    // Completion is sticky: set it when the end is reached, never clear it
+    // here (scrolling back up must not "un-finish" a lesson).
+    const completed = body.completed === true && isLessonPath(filePath);
     await prisma.readingProgress.upsert({
       where: key,
       create: {
@@ -74,8 +101,14 @@ export async function POST(req: NextRequest) {
         title: title ?? null,
         scrollPct,
         headingId: body.headingId ?? null,
+        completedAt: completed ? new Date() : null,
       },
-      update: { scrollPct, headingId: body.headingId ?? null, title: title ?? null },
+      update: {
+        scrollPct,
+        headingId: body.headingId ?? null,
+        title: title ?? null,
+        ...(completed ? { completedAt: new Date() } : {}),
+      },
     });
   }
 

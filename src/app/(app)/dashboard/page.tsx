@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { OpenUrlBar } from "@/components/repos/open-url-bar";
 import {
   ContinueReadingSection,
+  CourseProgressSection,
   FavoritesSection,
   RecentReposSection,
   RecentlyReadSection,
@@ -46,6 +47,11 @@ export default async function DashboardPage() {
           it simply appears when ready and collapses to nothing if absent. */}
       <Suspense fallback={null}>
         <ContinueReadingSection />
+      </Suspense>
+
+      {/* Only appears once a lesson has been completed (DB-only, quick). */}
+      <Suspense fallback={null}>
+        <CourseProgressSection />
       </Suspense>
 
       <Suspense fallback={null}>

@@ -7,12 +7,14 @@ import { ReadingProgressBar } from "./reading-progress-bar";
 import { ReaderToolbar } from "./reader-toolbar";
 import { HighlightLayer } from "./highlight-layer";
 import { SpeechBar } from "./speech-bar";
+import { LessonFooter } from "./lesson-footer";
 import { TableOfContents } from "@/components/navigation/table-of-contents";
 import { useReadingProgress } from "@/hooks/use-reading-progress";
 import { useScrollSpy } from "@/hooks/use-scroll-spy";
 import { useApplyReaderPrefs } from "@/hooks/use-apply-reader-prefs";
 import { useRepoSync } from "@/hooks/use-repo-sync";
 import { postProgress } from "@/lib/progress-client";
+import { isLessonPath } from "@/lib/lessons";
 import { useReaderNav } from "@/stores/reader-nav";
 import { useSpeech } from "@/stores/speech";
 import type { DocPayload, HighlightInfo } from "@/types";
@@ -20,16 +22,19 @@ import type { DocPayload, HighlightInfo } from "@/types";
 interface Props {
   doc: DocPayload;
   restoreTo: number | null;
+  /** Server's answer: was this lesson already completed? */
+  completed: boolean;
   bookmarked: boolean;
   highlights: HighlightInfo[];
 }
 
 /** Full reading experience: toolbar, progress bar, article body, and sticky TOC. */
-export function ReaderView({ doc, restoreTo, bookmarked, highlights }: Props) {
+export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }: Props) {
   const ids = useMemo(() => doc.toc.map((t) => t.id), [doc.toc]);
   const activeHeading = useScrollSpy(ids);
   const setCurrentPath = useReaderNav((s) => s.setCurrentPath);
   const articleRef = useRef<HTMLDivElement>(null);
+  const isLesson = isLessonPath(doc.path);
   useApplyReaderPrefs();
   useRepoSync(doc.repoFullName, doc.sha);
 
@@ -39,6 +44,8 @@ export function ReaderView({ doc, restoreTo, bookmarked, highlights }: Props) {
     title: doc.title,
     restoreTo,
     activeHeadingId: activeHeading,
+    trackCompletion: isLesson,
+    initiallyDone: completed,
   });
 
   // Track the active file for prev/next + command palette.
@@ -96,6 +103,14 @@ export function ReaderView({ doc, restoreTo, bookmarked, highlights }: Props) {
             sha={doc.sha}
             initial={highlights}
           />
+          {isLesson && (
+            <LessonFooter
+              repoFullName={doc.repoFullName}
+              filePath={doc.path}
+              title={doc.title}
+              initiallyDone={completed}
+            />
+          )}
         </article>
 
         <aside className="zen-hide hidden xl:block">

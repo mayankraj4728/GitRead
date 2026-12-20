@@ -326,6 +326,25 @@ export function highlightText(root: HTMLElement, id: string, blockSep: string): 
   return out;
 }
 
+/**
+ * Reflect a highlight's note on its marks: `data-note` (styled as a dotted
+ * underline) and a native `title` tooltip with the note text. Pass null to
+ * clear both.
+ */
+export function setHighlightNote(root: HTMLElement, id: string, note: string | null): void {
+  root
+    .querySelectorAll<HTMLElement>(`mark[data-highlight-id="${CSS.escape(id)}"]`)
+    .forEach((m) => {
+      if (note) {
+        m.dataset.note = "";
+        m.title = note;
+      } else {
+        delete m.dataset.note;
+        m.removeAttribute("title");
+      }
+    });
+}
+
 /** Update the color of an already-painted highlight. */
 export function setHighlightColor(root: HTMLElement, id: string, color: HighlightColor): void {
   root

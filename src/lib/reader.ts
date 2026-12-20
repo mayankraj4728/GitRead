@@ -4,8 +4,13 @@ import { cached, cacheKeys, TTL } from "@/lib/cache";
 import { requireOctokit, classifyGitHubError } from "@/lib/github/client";
 import { getRepo, getHeadSha, listRepos, listStarredRepos } from "@/lib/github/repos.service";
 import { getFileTree, findEntryDoc } from "@/lib/github/tree.service";
-import { getFileContent, FileNotFoundError } from "@/lib/github/content.service";
+import {
+  getFileContent,
+  FileNotFoundError,
+  FileTooLargeError,
+} from "@/lib/github/content.service";
 import { renderMarkdown } from "@/lib/markdown/process";
+import { renderNotebook, NotebookParseError } from "@/lib/notebook";
 import {
   classify,
   renderCodeFile,
@@ -14,6 +19,7 @@ import {
   renderBinaryDoc,
 } from "@/lib/document";
 import { repoSlug } from "@/lib/github-url";
+import { countLessons } from "@/lib/lessons";
 import type { DocPayload, Repo, TreeNode } from "@/types";
 
 export interface RepoBundle {
@@ -21,6 +27,8 @@ export interface RepoBundle {
   tree: TreeNode[];
   fileCount: number;
   markdownCount: number;
+  /** Markdown + notebook files — the lessons course progress counts. */
+  lessonCount: number;
   sha: string;
   /** App-level identifier used for links + DB ("owner/name" or "owner/name~ref"). */
   slug: string;
@@ -77,6 +85,7 @@ export const getRepoBundle = cache(
       tree,
       fileCount: count,
       markdownCount,
+      lessonCount: countLessons(tree),
       sha,
       slug: repoSlug(owner, name, ref, repo.defaultBranch),
       entryPath: findEntryDoc(tree),
@@ -117,10 +126,21 @@ export const getDocument = cache(
           raw = await getFileContent(owner, name, sha, path, octokit);
         } catch (err) {
           if (err instanceof FileNotFoundError) return renderBinaryDoc(path, assetCtx);
+          if (err instanceof FileTooLargeError) {
+            return renderBinaryDoc(path, assetCtx, "This file is too large to preview here.");
+          }
           throw err;
         }
         if (kind === "markdown") {
           return renderMarkdown(raw, { repoFullName: repo.fullName, path, sha });
+        }
+        if (kind === "notebook") {
+          try {
+            return await renderNotebook(raw, { repoFullName: repo.fullName, path, sha });
+          } catch (err) {
+            // Not a notebook we can read — show its JSON source, as before.
+            if (!(err instanceof NotebookParseError)) throw err;
+          }
         }
         return renderCodeFile(raw, path, assetCtx);
       },

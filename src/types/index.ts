@@ -51,6 +51,8 @@ export interface ProgressInfo {
   title: string | null;
   scrollPct: number;
   headingId: string | null;
+  /** When the lesson was completed (sticky), or null. */
+  completedAt: string | null;
   updatedAt: string;
 }
 
@@ -71,7 +73,23 @@ export interface HighlightInfo {
   /** Which occurrence of (prefix+text+suffix) in the doc, 0-based. */
   occurrence: number;
   color: HighlightColor;
+  /** The reader's own note on this highlight, if any. */
+  note: string | null;
   /** Commit sha the highlight was created at. */
   sha: string;
   createdAt: string;
+}
+
+/** Max length of a highlight note (enforced by the API, mirrored in the UI). */
+export const MAX_NOTE_CHARS = 2000;
+
+/** One repo's course progress, for the dashboard. */
+export interface CourseProgressInfo {
+  /** App slug ("owner/name" or "owner/name~ref"). */
+  repoFullName: string;
+  done: number;
+  /** Lessons in the repo as last seen in the reader; null if never counted. */
+  total: number | null;
+  /** When a lesson in this repo was last completed. */
+  lastCompletedAt: string;
 }

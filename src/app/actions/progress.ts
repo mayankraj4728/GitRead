@@ -70,7 +70,8 @@ export async function getContinueReading(): Promise<ProgressInfo | null> {
   const userId = await requireUserId();
   if (!userId) return null;
   const row = await prisma.readingProgress.findFirst({
-    where: { userId, scrollPct: { gt: 0.02, lt: 0.98 } },
+    // Finished lessons aren't "in progress", wherever their scroll position is.
+    where: { userId, scrollPct: { gt: 0.02, lt: 0.98 }, completedAt: null },
     orderBy: { updatedAt: "desc" },
   });
   return row ? serialize(row) : null;
@@ -118,6 +119,7 @@ function serialize(row: {
   title: string | null;
   scrollPct: number;
   headingId: string | null;
+  completedAt: Date | null;
   updatedAt: Date;
 }): ProgressInfo {
   return {
@@ -126,6 +128,7 @@ function serialize(row: {
     title: row.title,
     scrollPct: row.scrollPct,
     headingId: row.headingId,
+    completedAt: row.completedAt?.toISOString() ?? null,
     updatedAt: row.updatedAt.toISOString(),
   };
 }

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getMyRepos } from "@/lib/reader";
 import { getContinueReading, getRecentlyRead } from "@/app/actions/progress";
 import { getFavoriteRepoNames, getBookmarks } from "@/lib/collections";
+import { getCourseProgress } from "@/lib/course";
 import { UnauthenticatedError, isAuthRevoked } from "@/lib/github/client";
 import { purgeStaleSession } from "@/lib/purge-stale-session";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,6 +11,7 @@ import { SectionHeading } from "@/components/dashboard/section-heading";
 import { ContinueReading } from "@/components/dashboard/continue-reading";
 import { RecentDocs } from "@/components/dashboard/recent-docs";
 import { RepoCard } from "@/components/repos/repo-card";
+import { CourseProgressGrid } from "@/components/dashboard/course-progress";
 
 /**
  * Each dashboard section awaits its own data so it can be wrapped in its own
@@ -37,6 +39,18 @@ export async function ContinueReadingSection() {
   return (
     <section className="mb-10">
       <ContinueReading progress={cont} />
+    </section>
+  );
+}
+
+// ── Your courses (repos with completed lessons) ──────────────────
+export async function CourseProgressSection() {
+  const courses = await getCourseProgress(6);
+  if (courses.length === 0) return null;
+  return (
+    <section className="mb-12">
+      <SectionHeading title="Your courses" />
+      <CourseProgressGrid courses={courses} />
     </section>
   );
 }
