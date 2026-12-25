@@ -2,155 +2,216 @@
 
 # 📖 GitRead
 
-**Read your GitHub repositories like a beautiful book.**
+### Read your GitHub repositories like a beautiful book.
 
-GitRead turns any GitHub repository — your notes, your docs, an entire course,
-or any public repo on the internet — into a premium, distraction-free reading
-experience. Think _Medium × Notion × Obsidian Publish_, but the source of truth
-is just GitHub.
+Turn notes, docs, courses and Jupyter notebooks on GitHub into a calm,
+distraction-free reading experience, with highlights, notes and course progress.
+
+<br />
+
+<a href="#-quick-start"><img src="https://img.shields.io/badge/Get%20started-→-6366f1?style=for-the-badge" alt="Get started" /></a>
+&nbsp;
+<a href="#-features"><img src="https://img.shields.io/badge/Features-✨-f97316?style=for-the-badge" alt="Features" /></a>
+&nbsp;
+<a href="#-how-it-works"><img src="https://img.shields.io/badge/Architecture-🧭-0ea5e9?style=for-the-badge" alt="Architecture" /></a>
+
+<br /><br />
+
+<img src="https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white" alt="Next.js 15" />
+<img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React 19" />
+<img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+<img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4" />
+<img src="https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white" alt="Prisma 6" />
+<img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
+<img src="https://img.shields.io/badge/Redis-cache-DC382D?logo=redis&logoColor=white" alt="Redis" />
+<img src="https://img.shields.io/badge/Auth.js-GitHub_OAuth-181717?logo=github&logoColor=white" alt="Auth.js" />
+<img src="https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white" alt="Vercel" />
+<img src="https://img.shields.io/badge/License-MIT-22c55e" alt="MIT License" />
 
 </div>
 
+<!--
+  📸 Add a screenshot or GIF here — it's the first thing visitors look at:
+  ![GitRead reader](docs/screenshot.png)
+-->
+
 ---
 
-## What is GitRead?
+## 💡 Why GitRead?
 
-GitHub is a fantastic place to _store_ Markdown, code, and notes — but a
-terrible place to _read_ them. Raw `.md` files, cramped diffs, no typography, no
-navigation, no reading flow.
+GitHub is a fantastic place to **store** Markdown, code and notes, and a poor place to **read** them:
+raw files, cramped layouts, no reading flow. GitRead keeps GitHub as the source of truth and gives
+you a real reading app on top of it.
 
-**GitRead fixes that.** Sign in with GitHub, open any repository, and it becomes
-a polished digital library: editorial typography, syntax-highlighted code,
-rendered diagrams and math, a live file tree, an on-this-page table of contents,
-reading progress, search, bookmarks, and light/dark themes. You forget you're
-reading files on GitHub at all.
+<table>
+<tr>
+<td width="33%" valign="top">
 
-It works for **your own repos (public and private)** _and_ **any public
-repository** — just paste a URL.
+### 🔐 Your repos
+Sign in with GitHub and read your **public and private** repositories, exactly where you keep them.
+
+</td>
+<td width="33%" valign="top">
+
+### 🌍 Any public repo
+Paste any GitHub URL (a repo, a branch, a folder or a single file) and start reading instantly.
+
+</td>
+<td width="33%" valign="top">
+
+### ⚡ Always fresh
+Push to GitHub and GitRead shows the latest version automatically. No rebuilds, no webhooks.
+
+</td>
+</tr>
+</table>
 
 ---
 
 ## ✨ Features
 
-### Reading experience
+### 📚 A reading experience that feels like a book
+- **Editorial typography** with serif or sans, plus adjustable text size, line height and width
+- **Beautiful code**: Shiki syntax highlighting, filename headers, line numbers, one-click copy and highlighted lines
+- **Diagrams & math**: [Mermaid](https://mermaid.js.org) diagrams and [KaTeX](https://katex.org) equations render automatically
+- **Rich Markdown**: GitHub-flavored tables, task lists, footnotes, `> [!NOTE]` alerts, `:::` admonitions and zoomable images
+- **Jupyter notebooks**: `.ipynb` files render as documents, with code cells, outputs, plots and pandas tables
+- **PDFs** inline, and every other file shown as a syntax-highlighted document
+- **5 themes**: Light, Dark, Warm Light, Warm Dark and System
+- **Zen mode** (`z`): hides everything but the text and widens the page on large screens
 
-- **Book-quality typography** — comfortable measure, refined type scale, serif or
-  sans body, adjustable text size / line-height / width.
-- **Gorgeous code blocks** — Shiki syntax highlighting (light/dark), filename +
-  language header, one-click copy, line numbers, collapse for long blocks.
-- **Diagrams & math** — [Mermaid](https://mermaid.js.org) flowcharts/sequence/ER
-  diagrams and [KaTeX](https://katex.org) equations render automatically.
-- **Rich Markdown** — GitHub-flavored tables, task lists, footnotes, GitHub
-  alerts (`> [!NOTE]`), `:::admonitions`, emoji, and click-to-zoom images.
-- **PDF viewer** — open `.pdf` files (lecture notes, slides) inline, no download.
-- **Reads _every_ file** — Markdown as prose, source/config/text as
-  syntax-highlighted documents, images as previews.
+### 🖍️ Highlights & notes
+- Highlight any text in **5 colors**, saved to your account and restored on every device
+- Add a **note** to any highlight. Noted passages get a subtle underline, and the note shows on hover
+- Copy a highlight, or have it **read aloud**
 
-### Navigation & discovery
+### 🎓 Course progress
+- Lessons (Markdown and notebooks) are **marked done automatically** when you reach the end
+- ✓ marks in the file tree, **3/8** counters on folders, and a progress bar for the whole repo
+- **"Next lesson →"** at the end of every lesson, plus a **Your courses** section on the dashboard
 
-- **Collapsible file tree** with the path to your current file auto-expanded.
-- **On-this-page contents** that highlights your section as you scroll.
-- **Reading progress bar** + **scroll-position memory** (pick up where you left off).
-- **⌘K command palette** — jump to any file, repo, or command.
-- **In-repo search** across titles, headings, filenames, and content, with
-  highlighted snippets (cached per-repo index).
-- **Breadcrumbs, prev/next document, and keyboard shortcuts** throughout.
+### 🔊 Read aloud
+Listen to a whole document, just a selection, or from any point to the end, using the browser's built-in voices.
 
-### Personalization & library
+### 🧭 Navigation & discovery
+- **⌘K command palette** to jump to any file, repo or command
+- **In-repo search** across titles, headings and content, with highlighted snippets
+- Live **on-this-page** contents, breadcrumbs, previous/next document, and a virtualized file tree for huge repos
+- **Continue reading**, recently read, bookmarks and favorites on your dashboard
+- Built for phones too: bottom navigation, swipe gestures, and a slide-out file tree
 
-- **Dashboard** — recent repositories, continue reading, recently read, favorites, bookmarks.
-- **Bookmarks** (per document) and **Favorites** (per repository).
-- **Zen mode** — hide all chrome for pure, full-width reading.
-- **Themes** — light, dark, warm light (cream & burnt orange), warm dark (charcoal & ember orange), and system, with smooth transitions.
-- **Persistent text highlighting** — highlight any word, sentence, or paragraph with multiple colors (Yellow, Green, Blue, Pink, Orange). Highlights are saved to your account, automatically restored across sessions and devices, and can be edited or removed at any time.
+### ⌨️ Keyboard shortcuts
 
-### Read _any_ public repository
-
-Paste a GitHub URL on the dashboard and start reading instantly. Supported:
-
-```
-github.com/vercel/next.js                      → repository
-github.com/vercel/next.js/tree/canary/docs     → a folder on a branch
-github.com/vercel/next.js/blob/canary/README.md → a specific file
-vercel/next.js                                  → shorthand also works
-```
-
-The experience is **identical** to reading your own repos — same reader, same
-features. Graceful, beautiful error pages handle invalid URLs, private/not-found
-repos, rate limits, and empty repositories.
-
-### Always fresh, never wasteful
-
-Content is cached by the repo's current commit SHA. Push to GitHub and GitRead
-shows the latest automatically — no rebuilds, no webhooks, and no hammering the
-GitHub API.
+| Key | Action | | Key | Action |
+| :---: | --- | --- | :---: | --- |
+| <kbd>⌘</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> | Command palette | | <kbd>b</kbd> | Bookmark this document |
+| <kbd>/</kbd> | Search this repository | | <kbd>[</kbd> / <kbd>]</kbd> | Previous / next document |
+| <kbd>t</kbd> | Cycle theme | | <kbd>?</kbd> | Show all shortcuts |
+| <kbd>z</kbd> | Toggle Zen mode | | <kbd>Esc</kbd> | Close overlays |
 
 ---
 
-## ⌨️ Keyboard shortcuts
+## 🧭 How it works
 
-| Key | Action |
-| --- | --- |
-| `⌘ / Ctrl + K` | Command palette (files · repos · commands) |
-| `/` | Search the current repository |
-| `t` | Cycle theme (light → dark → warm light → warm dark → system) |
-| `z` | Toggle Zen mode |
-| `b` | Bookmark the current document |
-| `[` / `]` | Previous / next document |
-| `?` | Shortcuts help |
-| `Esc` | Close overlays |
+```mermaid
+flowchart LR
+    U([Reader]) -->|GitHub sign-in| A[Auth.js]
+    U --> N[Next.js 15<br/>Server Components]
+    N -->|1. check cache| R[(Redis)]
+    N -->|2. on a miss| G[GitHub REST API]
+    N --> P[Markdown & notebook pipeline<br/>unified · Shiki · KaTeX · sanitizer]
+    N --> D[(PostgreSQL<br/>via Prisma)]
+    A --> D
+    D -.->|progress, highlights, notes,<br/>bookmarks, sessions| N
+```
+
+1. **Sign in** with GitHub (Auth.js). Your session and GitHub token live in PostgreSQL, and the token never reaches the browser.
+2. **Open a repo.** The server resolves the latest commit and fetches the file tree and documents from GitHub.
+3. **Everything is cached by commit SHA** in Redis, so repeat visits are instant. A `git push` produces a new SHA, which means fresh content with no invalidation logic.
+4. **Documents are rendered on the server**: Markdown → unified/remark/rehype → **HTML sanitizing** → Shiki, KaTeX and Mermaid → streamed to the browser.
+5. **Your reading data** (progress, highlights, notes, bookmarks) is saved through small API routes into PostgreSQL.
+
+---
+
+## 🛡️ Security
+
+- **Every document's HTML is sanitized** (GitHub's allow-list), so a README in any repo can't run scripts in your session.
+  Videos and YouTube embeds still work, in a sandbox.
+- **Per-user access checks.** Cached content is only served after GitHub confirms *your* token can read that repo.
+- Notebook outputs are treated as untrusted: text is escaped, images are validated, and HTML is sanitized.
+- Every API route checks your session and scopes data to your account.
 
 ---
 
 ## 🧱 Tech stack
 
-- **Next.js 15** (App Router) · **TypeScript** · **Tailwind CSS v4**
-- **Auth.js (NextAuth v5)** with GitHub OAuth · **Octokit**
-- **Prisma** + **PostgreSQL** · **Redis** (optional, for GitHub API caching)
-- Markdown via **unified / remark / rehype**, **Shiki** (code),
-  **KaTeX** (math), **Mermaid** (diagrams)
-- **Framer Motion** · **Zustand** · **Lucide**
+| Layer | Technologies |
+| --- | --- |
+| **Framework** | Next.js 15 (App Router, Server Components, Server Actions, Suspense streaming), React 19, TypeScript |
+| **UI** | Tailwind CSS 4, Radix UI, Framer Motion, Lucide icons, next-themes, Zustand |
+| **Content** | unified · remark · rehype, Shiki, KaTeX, Mermaid, hast-util-sanitize, a custom Jupyter renderer |
+| **Auth** | Auth.js (NextAuth v5) with GitHub OAuth, database sessions |
+| **Data** | PostgreSQL + Prisma ORM |
+| **Cache** | Redis: Upstash REST in production, ioredis locally |
+| **GitHub** | Octokit REST client with retries |
+| **Browser APIs** | Web Speech API (read aloud), Selection/Range API (highlights) |
+| **Infra** | Vercel, Docker Compose for local Postgres + Redis |
 
 ---
 
 ## 🚀 Quick start
 
-### 1. Prerequisites
+> **Prerequisites:** Node.js 20+, npm and Docker (or your own PostgreSQL). Redis is optional.
 
-- Node.js 20+ and npm
-- A PostgreSQL database — via Docker (`docker compose up -d`) or a local/hosted one
-- _(optional)_ Redis for caching
+**1. Clone and install**
 
-### 2. Configure environment
+```bash
+git clone https://github.com/mayankraj4728/GitRead.git
+cd GitRead
+npm install
+```
+
+**2. Create a GitHub OAuth App** at [github.com/settings/developers](https://github.com/settings/developers) → *New OAuth App*:
+
+| Field | Value |
+| --- | --- |
+| Homepage URL | `http://localhost:3000` |
+| Authorization callback URL | `http://localhost:3000/api/auth/callback/github` |
+
+**3. Configure the environment**
 
 ```bash
 cp .env.example .env
 ```
 
-Fill in `.env`:
+| Variable | Description |
+| --- | --- |
+| `AUTH_SECRET` | Random secret: `openssl rand -base64 32` |
+| `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET` | From your GitHub OAuth App |
+| `DATABASE_URL` | PostgreSQL connection string (matches `docker-compose.yml` by default) |
+| `REDIS_URL` | *Optional.* Local Redis. Leave it unset to run without a cache |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | *Production.* Upstash Redis over HTTP |
 
-- `AUTH_SECRET` — generate with `openssl rand -base64 32`
-- `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET` — from a **GitHub OAuth App**
-  (<https://github.com/settings/developers> → _New OAuth App_):
-  - **Homepage URL:** `http://localhost:3000`
-  - **Authorization callback URL:** `http://localhost:3000/api/auth/callback/github`
-- `DATABASE_URL` — matches the docker-compose defaults out of the box
-- `REDIS_URL` — optional; leave unset to run without caching
-
-> The `repo` scope is requested so both public **and** private repositories are
-> readable.
-
-### 3. Set up the database & run
+**4. Start the database, run migrations and launch** 🎉
 
 ```bash
-docker compose up -d        # start Postgres (+ Redis) — skip if you have your own
-npm install
+docker compose up -d        # PostgreSQL + Redis
 npm run prisma:migrate      # create the schema
-npm run dev
+npm run dev                 # → http://localhost:3000
 ```
 
-Open <http://localhost:3000>, sign in with GitHub, open one of your repos or
-paste any public repo URL, and start reading.
+---
+
+## ☁️ Deploying (Vercel)
+
+1. Import the repository in Vercel and add the environment variables above, with your production URL in `AUTH_URL`
+   and in the OAuth App's callback URL.
+2. **Whenever the database schema changes**, apply the migrations to production. The build only regenerates the
+   Prisma client:
+
+   ```bash
+   DATABASE_URL="<your production direct (non-pooled) URL>" npx prisma migrate deploy
+   ```
 
 ---
 
@@ -158,29 +219,28 @@ paste any public repo URL, and start reading.
 
 ```
 src/
-  app/
-    (app)/                      authenticated shell
-      dashboard/                 home: recent, continue reading, favorites, bookmarks
-      repos/                     your repository library + "open any URL" bar
-      read/[owner]/[repo]/       the 3-pane reading experience
-    api/                         auth, progress, bookmarks, favorites, search, raw (PDF proxy)
-    actions/                     server actions (auth, open-repo, progress)
-  components/
-    reader/                      article renderer, code/mermaid/image/pdf, toolbar, TOC
-    command/                     ⌘K palette, in-repo search, help, keyboard shortcuts
-    navigation/ · repos/ · dashboard/ · layout/ · theme/ · ui/
-  lib/
-    github/                      Octokit client + repos / tree / content services (+ retry, errors)
-    markdown/                    unified pipeline (remark/rehype plugins, Shiki)
-    reader.ts                    orchestration — same pipeline for any repo, only the source differs
-    github-url.ts                parse repo / branch / folder / file URLs
-    search.ts · collections.ts · cache.ts · redis.ts · db.ts · auth.ts
-  hooks/ · stores/ · types/
+├── app/
+│   ├── (app)/                   signed-in area
+│   │   ├── dashboard/             home: continue reading, courses, favorites, bookmarks
+│   │   ├── repos/                 your library + "open any GitHub URL"
+│   │   └── read/[owner]/[repo]/   the reader (file tree · document · table of contents)
+│   ├── api/                     auth, progress, highlights, bookmarks, favorites, search, raw files
+│   └── actions/                 server actions
+├── components/
+│   ├── reader/                  article, highlights & notes, lesson footer, toolbar, read aloud
+│   ├── navigation/              file tree (+ virtualized), table of contents
+│   ├── command/                 ⌘K palette, search, shortcuts
+│   └── dashboard/ · repos/ · layout/ · theme/ · ui/
+├── lib/
+│   ├── github/                  Octokit client + repo / tree / content services
+│   ├── markdown/                unified pipeline, plugins, HTML sanitizer
+│   ├── notebook.ts              Jupyter notebook renderer
+│   ├── reader.ts                loads repos & documents (cached, access-checked)
+│   ├── cache.ts · redis.ts      SHA-keyed cache over Upstash or ioredis
+│   └── course.ts · lessons.ts   course progress
+├── hooks/ · stores/ · types/
+prisma/                          schema + migrations
 ```
-
-**Design principle:** one rendering pipeline for everything. Your repos and any
-public repo flow through the exact same services, components, and UI — the only
-difference is the data source.
 
 ---
 
@@ -188,29 +248,33 @@ difference is the data source.
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the dev server |
-| `npm run build` | Production build |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run prisma:migrate` | Create/apply a dev migration |
-| `npm run db:up` / `db:down` | Start/stop Postgres + Redis |
+| `npm run dev` | Start the development server |
+| `npm run build` | Generate the Prisma client and build for production |
+| `npm run start` | Run the production build |
+| `npm run typecheck` | Type-check with `tsc --noEmit` |
+| `npm run prisma:migrate` | Create / apply a development migration |
+| `npm run db:up` · `npm run db:down` | Start / stop local PostgreSQL + Redis |
 
 ---
 
 ## 🗺️ Roadmap
 
-| Phase | Status | Highlights |
-| --- | --- | --- |
-| **1 — Core reading** | ✅ Shipped | Auth, file tree, premium reader, TOC, themes, progress |
-| **2 — Navigation & power** | ✅ Shipped | ⌘K palette, search, bookmarks/favorites, reading controls, Zen |
-| **+ Read any public repo** | ✅ Shipped | Paste any GitHub URL — repo/branch/folder/file |
-| **+ PDF viewer** | ✅ Shipped | Inline PDF reading for public & private repos |
-| **5 — Performance, sync & mobile** | ✅ Shipped | Virtualized tree, hover-prefetch, real-time commit sync, mobile gestures + bottom nav, toasts, transitions, pinch-to-zoom, persistent text highlighting |
+- [x] Core reader: auth, file tree, typography, table of contents, themes, progress
+- [x] ⌘K palette, search, bookmarks, favorites, reading controls, Zen mode
+- [x] Read any public repo, PDF viewer, mobile gestures, virtualized tree
+- [x] Persistent multi-color highlights and read aloud
+- [x] Notes on highlights, course progress, Jupyter notebooks, HTML sanitizing
+- [ ] "My highlights" page with Markdown export
+- [ ] What changed since you last read
+- [ ] Offline reading (PWA)
 
 ---
 
 <div align="center">
 
-Built with care for **developers, students, and lifelong learners** —
+### Built with ❤️ for developers, students and lifelong learners
 so reading your notes feels as good as writing them.
+
+**[⬆ Back to top](#-gitread)** · [Report a bug](../../issues) · Released under the [MIT License](LICENSE)
 
 </div>

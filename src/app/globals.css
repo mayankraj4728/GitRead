@@ -240,12 +240,13 @@
    READING TYPOGRAPHY — the core of GitRead
    ════════════════════════════════════════════════════════════════ */
 .prose-reader {
-  --measure: 46rem;
   /* Container is wider than the text measure so code blocks, tables, and
      diagrams get room; prose text below is capped back to --measure.
-     Font size / line height / font family are driven by reading preferences
-     (fallbacks preserve the Phase-1 defaults when unset). */
-  max-width: calc(var(--measure) + 8rem);
+     Font size / line height / font family / width are driven by reading
+     preferences (set on <html>; fallbacks are the defaults when unset).
+     --measure must NOT be declared here: a value on this element would
+     shadow the reader's Narrow/Normal/Wide choice inherited from <html>. */
+  max-width: calc(var(--measure, 46rem) + 8rem);
   font-family: var(--reading-font, var(--font-serif));
   font-size: calc(1.075rem * var(--reading-scale, 1));
   line-height: var(--reading-line-height, 1.8);
@@ -260,7 +261,7 @@
 /* Keep running prose at a comfortable line length; let code/tables/figures
    span the full container width. */
 .prose-reader > :where(p, ul, ol, blockquote, .gh-alert) {
-  max-width: var(--measure);
+  max-width: var(--measure, 46rem);
 }
 
 .prose-reader p {
@@ -756,6 +757,24 @@ body.zen .reader-main {
   display: block;
   max-width: 54rem;
   padding-top: 3.5rem;
+}
+/* Desktop zen: use the extra room. The text column grows by 16rem (on top
+   of the reader's width setting), code/tables/notebooks get 8rem more, and
+   a margin that scales with the screen keeps space on both sides. Phones
+   and tablets (< 1024px) keep the layout above, unchanged. */
+@media (min-width: 1024px) {
+  body.zen .reader-main {
+    --zen-gutter: clamp(2.5rem, 6vw, 7rem);
+    --zen-measure: calc(var(--measure, 46rem) + 16rem);
+    max-width: calc(var(--zen-measure) + 8rem + 2 * var(--zen-gutter));
+    padding-inline: var(--zen-gutter);
+  }
+  body.zen .prose-reader {
+    max-width: none;
+  }
+  body.zen .prose-reader > :where(p, ul, ol, blockquote, .gh-alert) {
+    max-width: var(--zen-measure);
+  }
 }
 
 /* ── PDF viewer ──────────────────────────────────────────────── */

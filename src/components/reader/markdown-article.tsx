@@ -1,11 +1,13 @@
 "use client";
 
 import { memo, useEffect, useState, type RefObject } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { enhanceCodeBlocks, enhanceImages, renderMermaid } from "./enhance";
 import { ZoomableImage } from "./zoomable-image";
 import { isDarkDocument } from "@/lib/themes";
+import { linkTarget, resolveDocLink } from "./doc-links";
 
 interface Props {
   html: string;
@@ -27,6 +29,8 @@ interface Props {
 export const MarkdownArticle = memo(function MarkdownArticle({ html, docKey, rootRef }: Props) {
   const ref = rootRef;
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
+  // The router object is stable, so this never re-renders the article.
+  const router = useRouter();
 
   useEffect(() => {
     const root = ref.current;
@@ -56,6 +60,42 @@ export const MarkdownArticle = memo(function MarkdownArticle({ html, docKey, roo
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey]);
+
+  // Links to other documents navigate in place (like the file tree) instead
+  // of reloading the whole page, and are prefetched on hover. Modified clicks
+  // (⌘/Ctrl/Shift, middle button) and external links keep browser behavior.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const here = () => new URL(window.location.href);
+
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = linkTarget(e.target, root);
+      const dest = a && resolveDocLink(a.getAttribute("href"), here());
+      if (!dest) return;
+      e.preventDefault();
+      router.push(dest);
+    };
+
+    const prefetched = new Set<string>();
+    const onHover = (e: MouseEvent) => {
+      const a = linkTarget(e.target, root);
+      const dest = a && resolveDocLink(a.getAttribute("href"), here());
+      if (!dest || prefetched.has(dest)) return;
+      prefetched.add(dest);
+      router.prefetch(dest);
+    };
+
+    root.addEventListener("click", onClick);
+    root.addEventListener("mouseover", onHover);
+    return () => {
+      root.removeEventListener("click", onClick);
+      root.removeEventListener("mouseover", onHover);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
 
   // Close lightbox on Escape.
   useEffect(() => {
