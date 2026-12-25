@@ -758,10 +758,11 @@ body.zen .reader-main {
   max-width: 54rem;
   padding-top: 3.5rem;
 }
-/* Desktop zen: use the extra room. The text column grows by 16rem (on top
-   of the reader's width setting), code/tables/notebooks get 8rem more, and
-   a margin that scales with the screen keeps space on both sides. Phones
-   and tablets (< 1024px) keep the layout above, unchanged. */
+/* Desktop zen: use the extra room. The column grows by 16rem + 8rem on top
+   of the reader's width setting, with a margin that scales with the screen
+   on both sides — and everything (prose, lists, quotes, tables, code) spans
+   the same width, so the right edge lines up instead of prose stopping short
+   of the tables. Phones and tablets (< 1024px) keep the layout above. */
 @media (min-width: 1024px) {
   body.zen .reader-main {
     --zen-gutter: clamp(2.5rem, 6vw, 7rem);
@@ -773,7 +774,7 @@ body.zen .reader-main {
     max-width: none;
   }
   body.zen .prose-reader > :where(p, ul, ol, blockquote, .gh-alert) {
-    max-width: var(--zen-measure);
+    max-width: none;
   }
 }
 

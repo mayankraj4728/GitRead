@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { usePersistedSet } from "@/hooks/use-persisted-set";
 import { folderProgress } from "@/lib/lessons";
 import { FileTreeNode } from "./file-tree-node";
 import { VirtualFileTree } from "./virtual-file-tree";
+import { offsetWithin, revealInContainer } from "./reveal";
 import type { TreeNode } from "@/types";
 
 // Above this many total nodes, switch to the virtualized (windowed) renderer.
@@ -53,15 +54,37 @@ export function FileTree({ tree, repoFullName, scrollRef, completed = NONE }: Pr
     : "";
 
   const initialOpen = useMemo(() => ancestorsOf(activePath), [activePath]);
-  const { has, toggle } = usePersistedSet(`gitread:tree:${repoFullName}`, initialOpen);
+  const { has, toggle, addAll } = usePersistedSet(`gitread:tree:${repoFullName}`, initialOpen);
 
   const total = useMemo(() => countNodes(tree), [tree]);
   const progress = useMemo(() => folderProgress(tree, completed), [tree, completed]);
   const localRef = useRef<HTMLElement>(null);
   const effectiveScrollRef = scrollRef ?? localRef;
+  const virtual = total > VIRTUALIZE_THRESHOLD;
+
+  // Follow the open document: whenever it changes (a link in the article, the
+  // palette, prev/next…), open the folders leading to it. Runs only when the
+  // document changes, so folding its folder afterwards is respected.
+  useEffect(() => {
+    addAll(ancestorsOf(activePath));
+  }, [activePath, addAll]);
+
+  // …and scroll the sidebar (not the page) to it once the folders have
+  // opened (their expand animation takes 0.2s). The virtualized tree does
+  // this itself, since off-screen rows aren't in the DOM.
+  useEffect(() => {
+    if (!activePath || virtual) return;
+    const t = setTimeout(() => {
+      const container = effectiveScrollRef.current;
+      const row = container?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (container && row) revealInContainer(container, offsetWithin(container, row), row.offsetHeight);
+    }, 260);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePath, virtual]);
 
   // Large repositories: virtualized renderer, windowed against the scroll parent.
-  if (total > VIRTUALIZE_THRESHOLD) {
+  if (virtual) {
     return (
       <VirtualFileTree
         tree={tree}

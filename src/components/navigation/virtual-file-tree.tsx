@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Folder, FolderOpen } from "lucide-react";
@@ -8,6 +8,7 @@ import { useVirtualWindow } from "@/hooks/use-virtual-window";
 import { cn, fileToTitle } from "@/lib/utils";
 import { isLessonPath, type FolderProgress } from "@/lib/lessons";
 import { FileIcon, FolderCount } from "./tree-progress";
+import { offsetWithin, revealInContainer } from "./reveal";
 import type { TreeNode } from "@/types";
 
 const ROW_H = 32;
@@ -67,8 +68,28 @@ export function VirtualFileTree({
   });
   const slice = rows.slice(start, end);
 
+  // Scroll the sidebar to the open document when it changes. Wait a beat:
+  // its folders open — and the saved open folders load — a render or two
+  // later, and both move its row. Off-screen rows aren't in the DOM, so the
+  // position comes from the row index (read from the latest rows). Once per
+  // document, so manual scrolling and folding afterwards aren't fought.
+  const navRef = useRef<HTMLElement>(null);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  useEffect(() => {
+    if (!activePath) return;
+    const t = setTimeout(() => {
+      const container = scrollRef.current;
+      const nav = navRef.current;
+      const index = rowsRef.current.findIndex((r) => r.node.path === activePath);
+      if (!container || !nav || index === -1) return;
+      revealInContainer(container, offsetWithin(container, nav) + index * ROW_H, ROW_H);
+    }, 260);
+    return () => clearTimeout(t);
+  }, [activePath, scrollRef]);
+
   return (
-    <nav aria-label="Files" className="text-sm" style={{ height: totalHeight, position: "relative" }}>
+    <nav ref={navRef} aria-label="Files" className="text-sm" style={{ height: totalHeight, position: "relative" }}>
       <div style={{ transform: `translateY(${paddingTop}px)` }}>
         {slice.map(({ node, depth }) => {
           const pad = { paddingLeft: `${depth * INDENT + 8}px`, height: ROW_H };
