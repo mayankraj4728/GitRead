@@ -148,7 +148,12 @@ export function HighlightsBrowser({ initial }: Props) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   // Bumped by every edit, so a slower background sync can't undo one.
-  const editsRef = useRef(0);
+  // Colors set on this page since it opened: the background sync keeps them
+  // over its (possibly older) answer instead of throwing the answer away.
+  const editedRef = useRef(new Map<string, HighlightColor>());
+  // Recolors of one highlight are sent one after another, so the server
+  // ends up on the last choice even if requests would arrive out of order.
+  const chainRef = useRef(new Map<string, Promise<unknown>>());
 
   // The router cache (next.config staleTimes) can serve this page from a
   // visit up to 2 minutes ago, before highlights made, recolored or removed
@@ -157,11 +162,12 @@ export function HighlightsBrowser({ initial }: Props) {
   // including prefetched pages, which made every later click slow. Reader
   // pages re-check their own highlights on open instead — see HighlightLayer.)
   useEffect(() => {
-    const edits = editsRef.current;
     let live = true;
     fetchAllHighlights().then(
       (fresh) => {
-        if (live && editsRef.current === edits) setItems(fresh);
+        if (!live) return;
+        const edited = editedRef.current;
+        setItems(fresh.map((h) => (edited.has(h.id) ? { ...h, color: edited.get(h.id)! } : h)));
       },
       () => {}, // keep what we have
     );
@@ -228,12 +234,17 @@ export function HighlightsBrowser({ initial }: Props) {
   /** Optimistic recolor; rolls back (only if nothing changed it since) on failure. */
   const recolor = useCallback((id: string, prev: HighlightColor, next: HighlightColor) => {
     setMenuId(null);
-    editsRef.current++;
     const paint = (from: HighlightColor, to: HighlightColor) =>
       setItems((list) => list.map((h) => (h.id === id && h.color === from ? { ...h, color: to } : h)));
     paint(prev, next);
-    recolorHighlight(id, next).catch(() => {
+    editedRef.current.set(id, next);
+    const send = (chainRef.current.get(id) ?? Promise.resolve())
+      .catch(() => {})
+      .then(() => recolorHighlight(id, next));
+    chainRef.current.set(id, send);
+    send.catch(() => {
       paint(next, prev);
+      if (editedRef.current.get(id) === next) editedRef.current.set(id, prev);
       toast.error("Couldn't change the highlight color");
     });
   }, []);

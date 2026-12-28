@@ -28,7 +28,8 @@ function ThemeIcon({ className }: { className?: string }) {
 /** Native-feeling bottom navigation, mobile only. Hidden in Zen mode. */
 export function MobileNav() {
   const currentPath = usePathname();
-  const pathname = useNavPending((s) => s.href) ?? currentPath; // light up on tap
+  // Light up on tap (only while that navigation is pending from this page).
+  const pathname = useNavPending((s) => (s.from === currentPath ? s.href : null)) ?? currentPath;
   const openOverlay = useUi((s) => s.open);
   const repoFullName = useReaderNav((s) => s.repoFullName);
   const { resolvedTheme, setTheme } = useTheme();

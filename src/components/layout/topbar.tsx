@@ -24,7 +24,7 @@ interface Props {
 export function Topbar({ user }: Props) {
   const currentPath = usePathname();
   // While a navigation is in flight, its destination is what's "active".
-  const pendingPath = useNavPending((s) => s.href);
+  const pendingPath = useNavPending((s) => (s.from === currentPath ? s.href : null));
   const pathname = pendingPath ?? currentPath;
   const open = useUi((s) => s.open);
   const repoFullName = useReaderNav((s) => s.repoFullName);

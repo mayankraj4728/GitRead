@@ -117,8 +117,10 @@ export function HighlightLayer({
   // the server id instead of failing against the temp one.
   const pendingRef = useRef(new Map<string, Promise<string>>());
   const resolvedRef = useRef(new Map<string, string>());
-  // Highlights removed in this tab — a slower server re-check mustn't repaint them.
+  // Highlights removed / recolored / re-noted in this tab — a slower server
+  // re-check mustn't repaint, recolor or re-note them from older data.
   const removedRef = useRef(new Set<string>());
+  const editedRef = useRef(new Set<string>());
 
   /** The id the marks carry right now (temp ids are swapped once saved). */
   const canon = (id: string) => resolvedRef.current.get(id) ?? id;
@@ -169,13 +171,19 @@ export function HighlightLayer({
     if (!root) return;
     let live = true;
     const before = new Map(initial.map((h) => [h.id, h]));
-    fetchDocHighlights(repoFullName, filePath).then(
-      (fresh) => {
+    // Creates still in flight may already be in the answer under their real
+    // id (painted here under a temp id) — wait for them so they're recognised.
+    const settled = () => Promise.allSettled([...pendingRef.current.values()]);
+    Promise.all([fetchDocHighlights(repoFullName, filePath), settled()]).then(
+      async ([fresh]) => {
+        await settled(); // and any started while the request was out
         if (!live) return;
         const freshIds = new Set(fresh.map((h) => h.id));
         const createdHere = new Set(resolvedRef.current.values());
         for (const h of fresh) {
-          if (removedRef.current.has(h.id) || createdHere.has(h.id)) continue;
+          if (removedRef.current.has(h.id) || createdHere.has(h.id) || editedRef.current.has(h.id)) {
+            continue;
+          }
           const old = before.get(h.id);
           const painted = !!root.querySelector(`mark[data-highlight-id="${CSS.escape(h.id)}"]`);
           if (!old) {
@@ -214,6 +222,10 @@ export function HighlightLayer({
   useEffect(() => {
     const root = rootRef.current;
     if (!root || !focusId) return;
+    // Drop ?hl= right away (ReaderView has latched the id). Doing it later
+    // raced the user: history.replaceState goes through Next's router as a
+    // "restore", which cancels a navigation they'd just started.
+    clearFocusParam();
     const timers: ReturnType<typeof setTimeout>[] = [];
     const later = (fn: () => void, ms: number) => timers.push(setTimeout(fn, ms));
 
@@ -222,8 +234,7 @@ export function HighlightLayer({
         root.querySelectorAll<HTMLElement>(`mark[data-highlight-id="${CSS.escape(focusId)}"]`),
       );
       if (marks.length === 0) {
-        toast.info("That highlight couldn't be found — the document has changed since.");
-        clearFocusParam();
+        toast.info("That highlight couldn't be found — it was removed, or the document changed.");
         return;
       }
       const first = marks[0];
@@ -243,7 +254,6 @@ export function HighlightLayer({
         }
         later(() => {
           for (const m of marks) m.classList.remove("hl-flash");
-          clearFocusParam();
         }, FLASH_MS + 100);
       }, 650);
     }, 350);
@@ -381,6 +391,7 @@ export function HighlightLayer({
     const id = canon(menu.id);
     const prev = menu.color;
     setHighlightColor(root, id, color); // optimistic
+    editedRef.current.add(id);
     setMenu(null);
     serverId(id).then(
       (realId) =>
@@ -440,6 +451,7 @@ export function HighlightLayer({
       setHighlightNote(root, target, value);
     };
     paint(id, note); // optimistic
+    editedRef.current.add(id);
     serverId(id).then(
       (realId) =>
         updateHighlightNote(realId, note).then(

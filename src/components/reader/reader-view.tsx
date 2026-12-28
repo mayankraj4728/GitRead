@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Clock, FileText } from "lucide-react";
 import { MarkdownArticle } from "./markdown-article";
@@ -39,8 +39,13 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
   const articleRef = useRef<HTMLDivElement>(null);
   const isLesson = isLessonPath(doc.path);
   // Opened from the Highlights page: jump to (and flash) this highlight
-  // instead of restoring the saved scroll position.
-  const focusId = useSearchParams().get(FOCUS_PARAM);
+  // instead of restoring the saved scroll position. Latched: HighlightLayer
+  // removes ?hl= from the URL at once, and that mustn't cancel the jump.
+  const paramFocus = useSearchParams().get(FOCUS_PARAM);
+  const [focusId, setFocusId] = useState(paramFocus);
+  useEffect(() => {
+    if (paramFocus) setFocusId(paramFocus); // a new ?hl= on this same page
+  }, [paramFocus]);
   useApplyReaderPrefs();
   useRepoSync(doc.repoFullName, doc.sha);
 
