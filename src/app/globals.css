@@ -897,17 +897,21 @@ body.zen .reader-main {
   max-width: 54rem;
   padding-top: 3.5rem;
 }
-/* Desktop zen: use the extra room. The column grows by 16rem + 8rem on top
-   of the reader's width setting, with a margin that scales with the screen
-   on both sides — and everything (prose, lists, quotes, tables, code) spans
-   the same width, so the right edge lines up instead of prose stopping short
-   of the tables. Phones and tablets (< 1024px) keep the layout above. */
+/* Desktop zen: a generous page margin like GitHub's profile page — at least
+   14% of the screen stays empty on EACH side (a 1288px window gets ~180px
+   margins around a ~925px column), scaling with the screen. The column is
+   capped by the reader's width setting + 24rem, so big monitors get wider
+   margins rather than overly long lines. Everything (prose, lists, quotes,
+   tables, code) spans the same width, so the right edge lines up instead of
+   prose stopping short of the tables. Phones and tablets (< 1024px) keep the
+   layout above. */
 @media (min-width: 1024px) {
   body.zen .reader-main {
-    --zen-gutter: clamp(2.5rem, 6vw, 7rem);
+    --zen-side: max(2.5rem, 14vw);
     --zen-measure: calc(var(--measure, 46rem) + 16rem);
-    max-width: calc(var(--zen-measure) + 8rem + 2 * var(--zen-gutter));
-    padding-inline: var(--zen-gutter);
+    width: 100%;
+    max-width: min(calc(100vw - 2 * var(--zen-side)), calc(var(--zen-measure) + 8rem));
+    padding-inline: 0;
   }
   body.zen .prose-reader {
     max-width: none;
