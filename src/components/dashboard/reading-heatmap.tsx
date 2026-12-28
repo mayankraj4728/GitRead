@@ -32,7 +32,8 @@ function fitWeeks(width: number): number {
 }
 
 /**
- * Sequential ramp in the theme's accent (blue; orange in the warm themes),
+ * Sequential ramp in the theme's accent (blue; orange / green / pink in the
+ * warm, green and pink themes),
  * from the empty-cell color to full accent. Empty cells use the border color:
  * `muted` is nearly invisible against the card in the light themes.
  */

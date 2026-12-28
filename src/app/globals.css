@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
-/* `warm-dark` is a dark theme too, so every `dark:` utility applies to it. */
-@custom-variant dark (&:is(.dark *, .warm-dark *));
+/* The warm / green / pink dark themes are dark themes too, so every `dark:`
+   utility applies to them. Keep in step with DARK_THEME_CLASSES (lib/themes.ts). */
+@custom-variant dark (&:is(.dark *, .warm-dark *, .green-dark *, .pink-dark *));
 
 /* ── Design tokens ──────────────────────────────────────────────
    Calm, book-like identity. Warm paper light mode, deep ink dark
@@ -121,6 +122,128 @@
   --code-bg: #24201c;
   --code-header: #2c2621;
   --code-border: #3d342d;
+
+  --success: oklch(0.72 0.13 150);
+  --warning: oklch(0.8 0.14 75);
+  --danger: oklch(0.68 0.17 25);
+  --info: oklch(0.7 0.12 240);
+}
+
+/* ── Green themes ───────────────────────────────────────────────
+   Sage paper + forest-green accent (light), and deep forest + mint accent
+   (dark). Same structure and contrast targets as the warm themes. */
+.green-light {
+  color-scheme: light;
+  --background: #f2f6ef;
+  --foreground: #1f2a22;
+  --heading: #163020;
+  --muted: #e6eee1;
+  --muted-foreground: #5a6a5e;
+  --card: #f8fbf5;
+  --card-foreground: #1f2a22;
+  --popover: #f8fbf5;
+  --popover-foreground: #1f2a22;
+  --border: #d9e4d2;
+  --input: #d0dcc8;
+  --ring: #3a7a51;
+  --accent: #2e6a44;
+  --accent-foreground: #f3faf5;
+  --accent-muted: #d3e8d9;
+  --surface: #eef3ea;
+
+  --code-bg: #eaf0e5;
+  --code-header: #e1e9da;
+  --code-border: #d2ddc9;
+
+  --success: oklch(0.58 0.13 150);
+  --warning: oklch(0.7 0.15 70);
+  --danger: oklch(0.56 0.19 28);
+  --info: oklch(0.58 0.12 240);
+}
+
+.green-dark {
+  color-scheme: dark;
+  --background: #141a16;
+  --foreground: #e4ece6;
+  --heading: #eff6f1;
+  --muted: #1f2822;
+  --muted-foreground: #97a79b;
+  --card: #1a221d;
+  --card-foreground: #e4ece6;
+  --popover: #1c2420;
+  --popover-foreground: #e4ece6;
+  --border: #2b3830;
+  --input: #324037;
+  --ring: #6fb987;
+  --accent: #7cc594;
+  --accent-foreground: #0d1911;
+  --accent-muted: #21402c;
+  --surface: #171e19;
+
+  --code-bg: #1c241f;
+  --code-header: #232d26;
+  --code-border: #334038;
+
+  --success: oklch(0.72 0.13 150);
+  --warning: oklch(0.8 0.14 75);
+  --danger: oklch(0.68 0.17 25);
+  --info: oklch(0.7 0.12 240);
+}
+
+/* ── Pink themes ────────────────────────────────────────────────
+   Rose paper + raspberry accent (light), and plum-charcoal + soft pink
+   accent (dark). */
+.pink-light {
+  color-scheme: light;
+  --background: #fbf3f5;
+  --foreground: #2d2227;
+  --heading: #3a1d2b;
+  --muted: #f4e5ea;
+  --muted-foreground: #77626b;
+  --card: #fdf8fa;
+  --card-foreground: #2d2227;
+  --popover: #fdf8fa;
+  --popover-foreground: #2d2227;
+  --border: #eedae0;
+  --input: #e7ced6;
+  --ring: #b44a72;
+  --accent: #a3375f;
+  --accent-foreground: #fff6f9;
+  --accent-muted: #f6d5e1;
+  --surface: #f9eef1;
+
+  --code-bg: #f6eaee;
+  --code-header: #f0dfe5;
+  --code-border: #e6cfd7;
+
+  --success: oklch(0.58 0.13 150);
+  --warning: oklch(0.7 0.15 70);
+  --danger: oklch(0.56 0.19 28);
+  --info: oklch(0.58 0.12 240);
+}
+
+.pink-dark {
+  color-scheme: dark;
+  --background: #1c1619;
+  --foreground: #f1e8ec;
+  --heading: #f8f0f4;
+  --muted: #2a2126;
+  --muted-foreground: #aa979f;
+  --card: #231c20;
+  --card-foreground: #f1e8ec;
+  --popover: #251d21;
+  --popover-foreground: #f1e8ec;
+  --border: #3a2c33;
+  --input: #403239;
+  --ring: #e889ad;
+  --accent: #f08db3;
+  --accent-foreground: #200e17;
+  --accent-muted: #4b2437;
+  --surface: #201a1d;
+
+  --code-bg: #251e22;
+  --code-header: #2e252a;
+  --code-border: #40343a;
 
   --success: oklch(0.72 0.13 150);
   --warning: oklch(0.8 0.14 75);
@@ -274,7 +397,7 @@
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.25;
-  /* --heading is only set by warm themes; others fall back to foreground. */
+  /* --heading is only set by the warm / green / pink themes; others fall back to foreground. */
   color: var(--heading, var(--color-foreground));
   scroll-margin-top: 6rem;
 }
@@ -541,7 +664,9 @@
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .dark .code-block,
-.warm-dark .code-block {
+.warm-dark .code-block,
+.green-dark .code-block,
+.pink-dark .code-block {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .code-block-header {
@@ -628,7 +753,9 @@
   color: var(--shiki-light);
 }
 .dark .shiki span,
-.warm-dark .shiki span {
+.warm-dark .shiki span,
+.green-dark .shiki span,
+.pink-dark .shiki span {
   color: var(--shiki-dark);
 }
 /* Line numbers (enhanced blocks) */
@@ -820,11 +947,15 @@ body.zen .reader-main {
   background: color-mix(in oklch, var(--hl) 52%, transparent);
 }
 .dark .prose-reader mark.reader-highlight,
-.warm-dark .prose-reader mark.reader-highlight {
+.warm-dark .prose-reader mark.reader-highlight,
+.green-dark .prose-reader mark.reader-highlight,
+.pink-dark .prose-reader mark.reader-highlight {
   background: color-mix(in oklch, var(--hl) 30%, transparent);
 }
 .dark .prose-reader mark.reader-highlight:hover,
-.warm-dark .prose-reader mark.reader-highlight:hover {
+.warm-dark .prose-reader mark.reader-highlight:hover,
+.green-dark .prose-reader mark.reader-highlight:hover,
+.pink-dark .prose-reader mark.reader-highlight:hover {
   background: color-mix(in oklch, var(--hl) 42%, transparent);
 }
 .prose-reader mark.reader-highlight[data-color="yellow"] { --hl: oklch(0.86 0.17 95); }
