@@ -40,9 +40,9 @@ export async function getHighlights(
 }
 
 /** Every highlight the user has made, across all repos — newest first. */
-export async function getAllHighlights(): Promise<HighlightInfo[]> {
-  const session = await auth();
-  const uid = session?.user?.id;
+// Pass the user id when the caller already has the session (saves a lookup).
+export async function getAllHighlights(userId?: string): Promise<HighlightInfo[]> {
+  const uid = userId ?? (await auth())?.user?.id;
   if (!uid) return [];
   const rows = await prisma.highlight.findMany({
     where: { userId: uid },

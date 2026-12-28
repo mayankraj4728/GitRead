@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return new Response(null, { status: 401 });
   const userId = session.user.id;
   // Only the app's own JSON fetches (cheap hardening against form posts).
-  if (!req.headers.get("content-type")?.includes("application/json")) {
+  if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return new Response(null, { status: 415 });
   }
 

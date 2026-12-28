@@ -67,6 +67,12 @@ export function useReadingTime(): void {
     };
     const inputs = ["scroll", "wheel", "pointerdown", "pointermove", "keydown", "touchstart"] as const;
     for (const type of inputs) window.addEventListener(type, onInput, { passive: true });
+    // Coming back to this window/tab means it's the one in use again.
+    window.addEventListener("focus", onInput);
+    const onShown = () => {
+      if (document.visibilityState === "visible") onInput();
+    };
+    document.addEventListener("visibilitychange", onShown);
 
     const tick = setInterval(() => {
       if (document.visibilityState !== "visible") return;
@@ -96,6 +102,8 @@ export function useReadingTime(): void {
       clearInterval(tick);
       clearInterval(flushTimer);
       for (const type of inputs) window.removeEventListener(type, onInput);
+      window.removeEventListener("focus", onInput);
+      document.removeEventListener("visibilitychange", onShown);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", flush);
       channel?.close();

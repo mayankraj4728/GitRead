@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
   if (!session?.user?.id) return new Response(null, { status: 401 });
 
   if (req.nextUrl.searchParams.get("all") === "1") {
-    return Response.json({ highlights: await getAllHighlights() });
+    return Response.json({ highlights: await getAllHighlights(session.user.id) });
   }
 
   const repoFullName = req.nextUrl.searchParams.get("repo") ?? "";

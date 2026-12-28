@@ -161,18 +161,26 @@ export function HighlightsBrowser({ initial }: Props) {
   // the API. (No router.refresh(): it empties the whole router cache,
   // including prefetched pages, which made every later click slow. Reader
   // pages re-check their own highlights on open instead — see HighlightLayer.)
+  // Also when the tab is shown again: highlights made in another tab show up.
   useEffect(() => {
     let live = true;
-    fetchAllHighlights().then(
-      (fresh) => {
-        if (!live) return;
-        const edited = editedRef.current;
-        setItems(fresh.map((h) => (edited.has(h.id) ? { ...h, color: edited.get(h.id)! } : h)));
-      },
-      () => {}, // keep what we have
-    );
+    const sync = () =>
+      fetchAllHighlights().then(
+        (fresh) => {
+          if (!live) return;
+          const edited = editedRef.current;
+          setItems(fresh.map((h) => (edited.has(h.id) ? { ...h, color: edited.get(h.id)! } : h)));
+        },
+        () => {}, // keep what we have
+      );
+    void sync();
+    const onShown = () => {
+      if (document.visibilityState === "visible") void sync();
+    };
+    document.addEventListener("visibilitychange", onShown);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", onShown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

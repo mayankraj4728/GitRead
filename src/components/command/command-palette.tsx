@@ -23,8 +23,7 @@ import {
 } from "lucide-react";
 import { CommandOverlay } from "./command-overlay";
 import { Highlight } from "./highlight";
-import { useUi } from "@/stores/ui";
-import { startNavigation } from "@/stores/nav-pending";
+import { useUi, navigateFromOverlay } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
 import { useReaderPrefs } from "@/stores/reader-prefs";
 import { fuzzyRank } from "@/lib/fuzzy";
@@ -81,10 +80,7 @@ export function CommandPalette() {
   }, [open]);
 
   const items = useMemo<Item[]>(() => {
-    const go = (href: string) => () => {
-      startNavigation(href);
-      router.push(href);
-    };
+    const go = (href: string) => () => navigateFromOverlay(router, href);
     const cmds: Item[] = [
       { id: "home", group: "Commands", label: "Go to Home", icon: Home, action: go("/dashboard") },
       { id: "library", group: "Commands", label: "Go to Library", icon: Library, action: go("/repos") },

@@ -86,8 +86,13 @@ export function NavPending({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("click", onClick);
   }, [start, clear]);
 
-  // Committed (or went elsewhere, e.g. Back) → done.
+  // Committed (or went elsewhere) → done. Back/forward also ends it, even to
+  // an entry with the same path: Next then drops the pending navigation.
   useEffect(() => clear(), [pathname, clear]);
+  useEffect(() => {
+    window.addEventListener("popstate", clear);
+    return () => window.removeEventListener("popstate", clear);
+  }, [clear]);
 
   useEffect(() => {
     if (!href) return;
@@ -107,7 +112,7 @@ export function NavPending({ children }: { children: React.ReactNode }) {
         // bar, reminders).
         <div
           aria-busy="true"
-          className="fixed inset-x-0 bottom-14 top-14 z-[70] overflow-y-auto bg-background lg:bottom-0"
+          className="nav-cover fixed inset-x-0 bottom-14 top-14 z-[70] overflow-y-auto bg-background lg:bottom-0"
         >
           {skeleton}
         </div>

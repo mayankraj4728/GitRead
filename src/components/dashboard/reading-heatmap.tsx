@@ -106,8 +106,11 @@ function historySnapshot(activity: ReadingActivity): { day: string; events: numb
     (min, d) => (min === null || d.day < min ? d.day : min),
     null,
   );
+  // Never today: it's still being recorded live (reportDocOpen etc.), and a
+  // snapshot of it would be counted again by those reports.
+  const today = dayKey(new Date());
   return [...keys]
-    .filter((k) => k !== "NaN-NaN-NaN" && (firstStored === null || k < firstStored))
+    .filter((k) => k !== "NaN-NaN-NaN" && k < today && (firstStored === null || k < firstStored))
     .map((day) => ({ day, events: count(day) }))
     .filter((d) => d.events > 0);
 }
@@ -210,9 +213,9 @@ function tooltipLine(c: Cell): string {
   if (c.docs > 0) parts.push(plural(c.docs, "file", "files"));
   if (c.highlights > 0) parts.push(plural(c.highlights, "highlight", "highlights"));
   if (c.lessons > 0) parts.push(`${plural(c.lessons, "lesson", "lessons")} done`);
-  // Older days whose details have moved on: only the saved total is left.
-  if (c.docs + c.highlights + c.lessons === 0 && c.events > 0) {
-    parts.push(plural(c.events, "reading activity", "reading activities"));
+  // Older days whose details have (partly) moved on: lead with the saved total.
+  if (c.events > c.docs + c.highlights + c.lessons) {
+    parts.splice(c.seconds > 0 ? 1 : 0, 0, plural(c.events, "reading activity", "reading activities"));
   }
   return parts.length ? parts.join(" · ") : "No activity";
 }

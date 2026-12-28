@@ -883,6 +883,10 @@
 body.zen .zen-hide {
   display: none !important;
 }
+/* No topbar in zen: the navigation cover (NavPending) starts at the top. */
+body.zen .nav-cover {
+  top: 0;
+}
 /* Collapse the reader grid so the article uses the full width. */
 body.zen .reader-shell {
   display: block !important;

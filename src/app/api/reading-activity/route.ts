@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return new Response(null, { status: 401 });
   const userId = session.user.id;
-  if (!req.headers.get("content-type")?.includes("application/json")) {
+  if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return new Response(null, { status: 415 });
   }
 
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     select: { day: true },
   });
   const oldest = Date.now() - MAX_BACKFILL_DAYS * DAY_MS;
-  const newest = Date.now() + DAY_MS;
+  const newest = Date.now(); // past days only — today is recorded live
 
   const rows: { userId: string; day: string; seconds: number; events: number }[] = [];
   for (const item of list) {
