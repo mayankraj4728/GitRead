@@ -5,11 +5,13 @@ import { Flame } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ACTIVE_DAY_SECONDS,
+  activityLevel,
   addDays,
   dayKey,
   formatDuration,
   level,
   streaks,
+  type ReadingActivity,
 } from "@/lib/reading-time";
 
 /**
@@ -42,52 +44,84 @@ const ROW_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""]; // weeks start on Sund
 interface Cell {
   key: string;
   date: Date;
+  /** Tracked reading time (recorded from when tracking shipped). */
   seconds: number;
+  /** Distinct files opened / read that day. */
+  docs: number;
   highlights: number;
+  /** Lessons completed that day. */
+  lessons: number;
+  /** 0–4: the higher of the reading-time and activity shades. */
+  shade: number;
   /** Later this week — not drawn. */
   future: boolean;
 }
 
 interface Props {
-  days: { day: string; seconds: number }[];
-  highlightTimes: string[];
+  /** Server-rendered data; refreshed from the API on mount. */
+  initial: ReadingActivity;
 }
 
-function build(days: Props["days"], highlightTimes: string[], now: Date, weekCount: number) {
-  const seconds = new Map(days.map((d) => [d.day, d.seconds]));
-  const highlights = new Map<string, number>();
-  for (const t of highlightTimes) {
+/** Count timestamps per LOCAL day. */
+function perDay(times: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const t of times) {
     const k = dayKey(new Date(t));
-    highlights.set(k, (highlights.get(k) ?? 0) + 1);
+    out.set(k, (out.get(k) ?? 0) + 1);
   }
+  return out;
+}
+
+function build(activity: ReadingActivity, now: Date, weekCount: number) {
+  const seconds = new Map(activity.days.map((d) => [d.day, d.seconds]));
+  const highlights = perDay(activity.highlightTimes);
+  const lessons = perDay(activity.completedTimes);
+  // A file opened and scrolled the same day counts once.
+  const docSets = new Map<string, Set<string>>();
+  for (const t of activity.docTouches) {
+    const k = dayKey(new Date(t.at));
+    const set = docSets.get(k) ?? new Set<string>();
+    set.add(t.file);
+    docSets.set(k, set);
+  }
+  const docs = (k: string) => docSets.get(k)?.size ?? 0;
+  const events = (k: string) => docs(k) + (highlights.get(k) ?? 0) + (lessons.get(k) ?? 0);
+
+  // Active days (for streaks): tracked reading time OR any activity — so the
+  // history from before time tracking counts too.
+  const active = new Set<string>();
+  for (const [k, s] of seconds) if (s >= ACTIVE_DAY_SECONDS) active.add(k);
+  for (const k of [...docSets.keys(), ...highlights.keys(), ...lessons.keys()]) active.add(k);
 
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const start = addDays(today, -today.getDay() - (weekCount - 1) * 7);
 
   const weeks: Cell[][] = [];
-  let total = 0;
+  let total = 0; // tracked seconds in the window
   let activeDays = 0;
-  let activeTotal = 0; // seconds on the days that count as read (for the average)
-  let best: Cell | null = null;
+  let highlightTotal = 0;
+  let lessonTotal = 0;
   for (let w = 0; w < weekCount; w++) {
     const week: Cell[] = [];
     for (let r = 0; r < 7; r++) {
       const date = addDays(start, w * 7 + r);
       const key = dayKey(date);
+      const sec = seconds.get(key) ?? 0;
       const cell: Cell = {
         key,
         date,
-        seconds: seconds.get(key) ?? 0,
+        seconds: sec,
+        docs: docs(key),
         highlights: highlights.get(key) ?? 0,
+        lessons: lessons.get(key) ?? 0,
+        shade: Math.max(level(sec), activityLevel(events(key))),
         future: date > today,
       };
       if (!cell.future) {
         total += cell.seconds;
-        if (cell.seconds >= ACTIVE_DAY_SECONDS) {
-          activeDays++;
-          activeTotal += cell.seconds;
-        }
-        if (!best || cell.seconds > best.seconds) best = cell;
+        if (active.has(key)) activeDays++;
+        highlightTotal += cell.highlights;
+        lessonTotal += cell.lessons;
       }
       week.push(cell);
     }
@@ -118,18 +152,11 @@ function build(days: Props["days"], highlightTimes: string[], now: Date, weekCou
     months,
     total,
     activeDays,
-    average: activeDays ? activeTotal / activeDays : 0,
-    best: best && best.seconds >= ACTIVE_DAY_SECONDS ? best : null,
-    ...streaks(seconds, today),
+    highlightTotal,
+    lessonTotal,
+    hasAny: active.size > 0 || activity.days.length > 0,
+    ...streaks(active, today),
   };
-}
-
-/** "45 minutes" / "1 hour" / "12.5 hours". */
-function headlineDuration(sec: number): string {
-  const m = Math.round(sec / 60);
-  if (m < 60) return `${m} ${m === 1 ? "minute" : "minutes"}`;
-  const h = Math.round(sec / 360) / 10;
-  return `${h} ${h === 1 ? "hour" : "hours"}`;
 }
 
 /** "the last year" / "the last 7 months" — the span the grid shows. */
@@ -139,11 +166,42 @@ function periodLabel(weeks: number): string {
   return months === 1 ? "the last month" : `the last ${months} months`;
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "42 min read · 3 files · 2 highlights · 1 lesson done", or "No activity". */
+function tooltipLine(c: Cell): string {
+  const parts: string[] = [];
+  if (c.seconds > 0) parts.push(`${formatDuration(c.seconds)} read`);
+  if (c.docs > 0) parts.push(plural(c.docs, "file", "files"));
+  if (c.highlights > 0) parts.push(plural(c.highlights, "highlight", "highlights"));
+  if (c.lessons > 0) parts.push(`${plural(c.lessons, "lesson", "lessons")} done`);
+  return parts.length ? parts.join(" · ") : "No activity";
+}
+
 const longDate = (d: Date) =>
   d.toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 /** GitHub-style grid of daily reading time, plus streaks and stats. */
-export function ReadingHeatmap({ days, highlightTimes }: Props) {
+export function ReadingHeatmap({ initial }: Props) {
+  // The router cache (next.config staleTimes) can serve a Home page from up
+  // to 2 minutes ago — before the file you just read or the text you just
+  // highlighted. Re-fetch on mount (after a beat, so the reader's last
+  // reading-time report, sent as you left it, has landed).
+  const [activity, setActivity] = useState(initial);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => {
+      fetch("/api/reading-activity", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<ReadingActivity>) : null))
+        .then((fresh) => live && fresh && setActivity(fresh))
+        .catch(() => {});
+    }, 800);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, []);
+
   // Everything here depends on "today" in the user's time zone (which the
   // server doesn't know) and on the card's width — so it renders after mount
   // (skeleton until then).
@@ -170,8 +228,8 @@ export function ReadingHeatmap({ days, highlightTimes }: Props) {
   }, [now]); // the card (and wrapRef) mounts once `now` is set
 
   const data = useMemo(
-    () => (now && weekCount ? build(days, highlightTimes, now, weekCount) : null),
-    [days, highlightTimes, now, weekCount],
+    () => (now && weekCount ? build(activity, now, weekCount) : null),
+    [activity, now, weekCount],
   );
 
   const [hover, setHover] = useState<{ cell: Cell; x: number; y: number } | null>(null);
@@ -197,9 +255,12 @@ export function ReadingHeatmap({ days, highlightTimes }: Props) {
     setHover({ cell, x, y: r.top - w.top });
   };
 
+  // Always active days (one measure, so it never seems to "drop" when tracked
+  // time crosses an hour); the time itself is in the stats.
+  const period = data ? periodLabel(data.weeks.length) : "";
   const headline =
-    data && data.total > 0
-      ? `${headlineDuration(data.total)} of reading in ${periodLabel(data.weeks.length)}`
+    data && data.activeDays > 0
+      ? `${data.activeDays} active ${data.activeDays === 1 ? "day" : "days"} in ${period}`
       : "Your reading activity";
 
   return (
@@ -231,7 +292,7 @@ export function ReadingHeatmap({ days, highlightTimes }: Props) {
             {data && (
               <div
                 role="img"
-                aria-label={`${headline}. ${data.activeDays} days with reading; current streak ${data.current} days.`}
+                aria-label={`${headline}. ${data.activeDays} active days; current streak ${data.current} days.`}
                 className="grid w-full gap-[3px]"
                 style={{ gridTemplateColumns: `auto repeat(${data.weeks.length}, minmax(0, 1fr))` }}
                 onPointerLeave={(e) => e.pointerType !== "touch" && setHover(null)}
@@ -259,7 +320,7 @@ export function ReadingHeatmap({ days, highlightTimes }: Props) {
                           data-heat-cell
                           onPointerEnter={(e) => showTip(cell, e.currentTarget)}
                           className="aspect-square rounded-[3px] hover:outline hover:outline-1 hover:outline-foreground/40"
-                          style={{ backgroundColor: SHADES[level(cell.seconds)] }}
+                          style={{ backgroundColor: SHADES[cell.shade] }}
                         />
                       );
                     })}
@@ -274,20 +335,16 @@ export function ReadingHeatmap({ days, highlightTimes }: Props) {
                 className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg"
                 style={{ left: hover.x, top: hover.y - 6 }}
               >
-                <p className="font-medium">
-                  {hover.cell.seconds > 0 ? `${formatDuration(hover.cell.seconds)} read` : "No reading"}
-                  {hover.cell.highlights > 0 &&
-                    ` · ${hover.cell.highlights} ${hover.cell.highlights === 1 ? "highlight" : "highlights"}`}
-                </p>
+                <p className="font-medium">{tooltipLine(hover.cell)}</p>
                 <p className="text-muted-foreground">{longDate(hover.cell.date)}</p>
               </div>
             )}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>
-                {days.length === 0
-                  ? "Tracked from now on — open any document and this starts filling in."
-                  : "Active reading time per day"}
+                {data && !data.hasAny
+                  ? "Open any document and this starts filling in."
+                  : "Reading time and activity per day"}
               </span>
               <span className="flex items-center gap-1" aria-hidden>
                 Less
@@ -301,22 +358,18 @@ export function ReadingHeatmap({ days, highlightTimes }: Props) {
 
           {/* Always rendered (placeholders until measured), so the grid's
               first measurement already has the stats column beside it. */}
-          <dl className="grid shrink-0 grid-cols-2 gap-x-6 gap-y-4 lg:w-48 lg:grid-cols-1 lg:border-l lg:border-border lg:pl-6">
-            <Stat label="Days read" value={data ? String(data.activeDays) : "—"} />
-            <Stat
-              label="Daily average"
-              value={data?.activeDays ? formatDuration(data.average) : "—"}
-            />
-            <Stat
-              label="Best day"
-              value={data?.best ? formatDuration(data.best.seconds) : "—"}
-              hint={data?.best?.date.toLocaleDateString("en", { month: "short", day: "numeric" })}
-            />
-            <Stat
-              label="Longest streak"
-              value={data ? `${data.longest} ${data.longest === 1 ? "day" : "days"}` : "—"}
-            />
-          </dl>
+          <div className="grid shrink-0 grid-cols-3 gap-x-6 gap-y-4 lg:w-48 lg:grid-cols-1 lg:border-l lg:border-border lg:pl-6">
+            {/* These cover the weeks on screen (fewer on phones); streaks use all history. */}
+            <p className="col-span-3 -mb-2 text-xs font-medium text-muted-foreground lg:col-span-1">
+              {data ? `In ${period}` : "\u00a0"}
+            </p>
+            {/* `contents`: the stats sit directly in the grid; valid <dl> markup. */}
+            <dl className="contents">
+              <Stat label="Time read" value={data?.total ? formatDuration(data.total) : "—"} />
+              <Stat label="Highlights" value={data ? String(data.highlightTotal) : "—"} />
+              <Stat label="Lessons completed" value={data ? String(data.lessonTotal) : "—"} />
+            </dl>
+          </div>
         </div>
       </div>
     </div>

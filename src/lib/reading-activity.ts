@@ -1,53 +1,91 @@
 import "server-only";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import type { ReadingActivity } from "@/lib/reading-time";
+
+export type { ReadingActivity };
 
 const DAY_MS = 86_400_000;
 
-export interface ReadingActivity {
-  /** Seconds read per local day ("YYYY-MM-DD"), a little over a year. */
-  days: { day: string; seconds: number }[];
-  /**
-   * Highlight timestamps (ISO) for a little over a year. Sent raw, not
-   * per day: only the browser knows the user's time zone, so it does the
-   * bucketing.
-   */
-  highlightTimes: string[];
-}
+const EMPTY: ReadingActivity = { days: [], highlightTimes: [], docTouches: [], completedTimes: [] };
 
 /**
  * Data for the dashboard's reading heatmap, which shows up to 53 weeks (as
- * many as fit the screen). Bounds are a little generous (the server's "today" may differ from the
- * user's by a day either way); the client trims to its own window.
+ * many as fit the screen). Bounds are a little generous (the server's
+ * "today" may differ from the user's by a day either way); the client trims
+ * to its own window.
  */
 export async function getReadingActivity(): Promise<ReadingActivity> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return EMPTY;
   // Decoration — never let it take the dashboard down (Suspense doesn't
   // catch errors): a failed query just shows an empty heatmap.
-  return loadReadingActivity().catch((err) => {
+  return loadReadingActivity(userId).catch((err) => {
     console.warn("[reading] couldn't load reading activity:", err);
-    return { days: [], highlightTimes: [] };
+    return EMPTY;
   });
 }
 
-async function loadReadingActivity(): Promise<ReadingActivity> {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) return { days: [], highlightTimes: [] };
-
+/**
+ * The raw loader — throws on failure. The API route uses it directly so a
+ * failed refresh errors (and the heatmap keeps what it shows) instead of
+ * answering with an empty heatmap.
+ */
+export async function loadReadingActivity(userId: string): Promise<ReadingActivity> {
   // 53 weeks back from the end of this week is at most 377 days.
   const since = new Date(Date.now() - 380 * DAY_MS);
-  const yearAgo = since.toISOString().slice(0, 10);
-  const [days, highlights] = await Promise.all([
+  const sinceKey = since.toISOString().slice(0, 10);
+  const [days, firstTracked, highlights, progress, history] = await Promise.all([
     prisma.readingDay.findMany({
       // Day keys are zero-padded ISO dates, so string order is date order.
-      where: { userId, day: { gte: yearAgo } },
+      where: { userId, day: { gte: sinceKey } },
       select: { day: true, seconds: true },
       orderBy: { day: "asc" },
+    }),
+    prisma.readingDay.findFirst({
+      where: { userId },
+      orderBy: { day: "asc" },
+      select: { day: true },
     }),
     prisma.highlight.findMany({
       where: { userId, createdAt: { gte: since } },
       select: { createdAt: true },
     }),
+    // completedAt ≤ updatedAt always (every write that sets it bumps
+    // updatedAt), so this one range also finds every recent completion.
+    prisma.readingProgress.findMany({
+      where: { userId, updatedAt: { gte: since } },
+      select: { repoFullName: true, filePath: true, updatedAt: true, completedAt: true },
+    }),
+    prisma.recentlyRead.findMany({
+      where: { userId, openedAt: { gte: since } },
+      select: { repoFullName: true, filePath: true, openedAt: true },
+    }),
   ]);
-  return { days, highlightTimes: highlights.map((h) => h.createdAt.toISOString()) };
+
+  // Files opened: RecentlyRead.openedAt changes only when a file is actually
+  // opened. ReadingProgress.updatedAt also moves when an idle tab is merely
+  // hidden (progress is saved on every visibilitychange), so it's used only
+  // for days BEFORE reading-time tracking started — history that has no
+  // better source. (Both keep just each file's latest date.)
+  const trackingStart = firstTracked ? new Date(`${firstTracked.day}T00:00:00Z`) : null;
+  const docTouches: ReadingActivity["docTouches"] = [];
+  for (const p of progress) {
+    if (!trackingStart || p.updatedAt < trackingStart) {
+      docTouches.push({ at: p.updatedAt.toISOString(), file: `${p.repoFullName}:${p.filePath}` });
+    }
+  }
+  for (const r of history) {
+    docTouches.push({ at: r.openedAt.toISOString(), file: `${r.repoFullName}:${r.filePath}` });
+  }
+
+  return {
+    days,
+    highlightTimes: highlights.map((h) => h.createdAt.toISOString()),
+    docTouches,
+    completedTimes: progress.flatMap((p) =>
+      p.completedAt && p.completedAt >= since ? [p.completedAt.toISOString()] : [],
+    ),
+  };
 }

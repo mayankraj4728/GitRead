@@ -135,7 +135,7 @@ export async function ReadingActivitySection() {
   const activity = await getReadingActivity();
   return (
     <section className="mt-12">
-      <ReadingHeatmap days={activity.days} highlightTimes={activity.highlightTimes} />
+      <ReadingHeatmap initial={activity} />
     </section>
   );
 }

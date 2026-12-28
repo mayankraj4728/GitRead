@@ -8,7 +8,7 @@
  * so daylight-saving shifts can't skip or repeat a day.
  */
 
-/** A day counts as "read" (for streaks / shading) from this many seconds. */
+/** Tracked reading time makes a day "active" (streaks / shading) from this many seconds. */
 export const ACTIVE_DAY_SECONDS = 60;
 
 /** Most seconds the API accepts in one report (the client flushes every 30s). */
@@ -45,39 +45,50 @@ export function addDays(d: Date, n: number): Date {
 }
 
 /**
- * Current and longest streak of consecutive active days.
+ * Current and longest streak of consecutive active days (day keys in `active`).
  *
- * Current: counts back from today; if today has no reading YET it counts from
- * yesterday, so the streak doesn't show as broken until a full day is missed.
- * Longest: the longest run anywhere in `seconds` (whatever range was loaded).
+ * Current: counts back from today; if today has no activity YET it counts
+ * from yesterday, so the streak doesn't show as broken until a full day is
+ * missed. Longest: the longest run anywhere in `active`.
  */
 export function streaks(
-  seconds: ReadonlyMap<string, number>,
+  active: ReadonlySet<string>,
   today: Date,
 ): { current: number; longest: number } {
-  const active = (key: string) => (seconds.get(key) ?? 0) >= ACTIVE_DAY_SECONDS;
+  const on = (d: Date) => active.has(dayKey(d));
 
-  let cursor = active(dayKey(today)) ? today : addDays(today, -1);
+  let cursor = on(today) ? today : addDays(today, -1);
   let current = 0;
-  while (active(dayKey(cursor))) {
+  while (on(cursor)) {
     current++;
     cursor = addDays(cursor, -1);
   }
 
   let longest = 0;
-  for (const key of seconds.keys()) {
-    if (!active(key)) continue;
+  for (const key of active) {
     const date = parseDayKey(key);
     // Only start counting at the first day of a run.
-    if (!date || active(dayKey(addDays(date, -1)))) continue;
+    if (!date || on(addDays(date, -1))) continue;
     let run = 0;
-    for (let d = date; active(dayKey(d)); d = addDays(d, 1)) run++;
+    for (let d = date; on(d); d = addDays(d, 1)) run++;
     longest = Math.max(longest, run);
   }
   return { current, longest: Math.max(longest, current) };
 }
 
-/** Heatmap shade for a day: 0 = none, 1–4 = <15m, <30m, <60m, 60m+. */
+/**
+ * Shade for a day's activity count (files read + highlights + lessons
+ * completed): 0 = none, 1–4 = 1–2, 3–5, 6–9, 10+.
+ */
+export function activityLevel(events: number): 0 | 1 | 2 | 3 | 4 {
+  if (events <= 0) return 0;
+  if (events <= 2) return 1;
+  if (events <= 5) return 2;
+  if (events <= 9) return 3;
+  return 4;
+}
+
+/** Shade for a day's reading time: 0 = none, 1–4 = <15m, <30m, <60m, 60m+. */
 export function level(sec: number): 0 | 1 | 2 | 3 | 4 {
   if (sec < ACTIVE_DAY_SECONDS) return 0;
   if (sec < 15 * 60) return 1;
@@ -94,4 +105,25 @@ export function formatDuration(sec: number): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/**
+ * Everything the dashboard heatmap shades by. Timestamps are sent raw (ISO),
+ * not bucketed per day: only the browser knows the user's time zone, so it
+ * does the bucketing.
+ */
+export interface ReadingActivity {
+  /** Tracked seconds of active reading per local day ("YYYY-MM-DD"). */
+  days: { day: string; seconds: number }[];
+  /** Highlight creation times. */
+  highlightTimes: string[];
+  /**
+   * Days a file was opened or read, as `{ at, file }` ("<repo>:<path>").
+   * Progress and history keep only each file's LATEST open/scroll, so a file
+   * re-read later shows on its latest day only. The client counts each file
+   * once per day.
+   */
+  docTouches: { at: string; file: string }[];
+  /** Lesson completion times. */
+  completedTimes: string[];
 }
