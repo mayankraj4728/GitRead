@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import { Home, Library, Highlighter, Search, Moon, Sun } from "lucide-react";
 import { useUi } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
+import { useNavPending } from "@/stores/nav-pending";
 import { cn } from "@/lib/utils";
 import { oppositeTheme } from "@/lib/themes";
 
@@ -26,7 +27,8 @@ function ThemeIcon({ className }: { className?: string }) {
 
 /** Native-feeling bottom navigation, mobile only. Hidden in Zen mode. */
 export function MobileNav() {
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  const pathname = useNavPending((s) => s.href) ?? currentPath; // light up on tap
   const openOverlay = useUi((s) => s.open);
   const repoFullName = useReaderNav((s) => s.repoFullName);
   const { resolvedTheme, setTheme } = useTheme();

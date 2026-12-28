@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { UserMenu } from "./user-menu";
 import { useUi } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
+import { useNavPending } from "@/stores/nav-pending";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -21,7 +22,10 @@ interface Props {
 }
 
 export function Topbar({ user }: Props) {
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  // While a navigation is in flight, its destination is what's "active".
+  const pendingPath = useNavPending((s) => s.href);
+  const pathname = pendingPath ?? currentPath;
   const open = useUi((s) => s.open);
   const repoFullName = useReaderNav((s) => s.repoFullName);
 

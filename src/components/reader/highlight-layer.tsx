@@ -15,6 +15,7 @@ import {
 } from "./highlighter";
 import {
   createHighlight,
+  fetchDocHighlights,
   recolorHighlight,
   updateHighlightNote,
   deleteHighlight,
@@ -115,6 +116,8 @@ export function HighlightLayer({
   // the server id instead of failing against the temp one.
   const pendingRef = useRef(new Map<string, Promise<string>>());
   const resolvedRef = useRef(new Map<string, string>());
+  // Highlights removed in this tab — a slower server re-check mustn't repaint them.
+  const removedRef = useRef(new Set<string>());
 
   /** The id the marks carry right now (temp ids are swapped once saved). */
   const canon = (id: string) => resolvedRef.current.get(id) ?? id;
@@ -151,6 +154,55 @@ export function HighlightLayer({
         `${orphaned} highlight${orphaned === 1 ? "" : "s"} couldn't be restored — the document changed.`,
       );
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docKey, initial]);
+
+  // This page may come from the router cache (next.config staleTimes): up to
+  // 2 minutes old, before highlights were added, recolored, re-noted or
+  // removed elsewhere (another document visit, the Highlights page, another
+  // tab). Re-check against the server and fix the difference. Only changes
+  // relative to `initial` are applied, so an edit made in this tab meanwhile
+  // isn't undone by an answer that predates it.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let live = true;
+    const before = new Map(initial.map((h) => [h.id, h]));
+    fetchDocHighlights(repoFullName, filePath).then(
+      (fresh) => {
+        if (!live) return;
+        const freshIds = new Set(fresh.map((h) => h.id));
+        const createdHere = new Set(resolvedRef.current.values());
+        for (const h of fresh) {
+          if (removedRef.current.has(h.id) || createdHere.has(h.id)) continue;
+          const old = before.get(h.id);
+          const painted = !!root.querySelector(`mark[data-highlight-id="${CSS.escape(h.id)}"]`);
+          if (!old) {
+            // New since this page was cached (skip if it can't be anchored).
+            if (!painted && !applyHighlight(root, h, h.id, h.color)) continue;
+          } else if (!painted) {
+            continue; // was orphaned on load — already reported
+          } else if (old.color !== h.color) {
+            setHighlightColor(root, h.id, h.color);
+          }
+          if ((old?.note ?? null) !== h.note) {
+            if (h.note) notesRef.current.set(h.id, h.note);
+            else notesRef.current.delete(h.id);
+            setHighlightNote(root, h.id, h.note);
+          }
+        }
+        for (const h of initial) {
+          if (!freshIds.has(h.id)) {
+            removeHighlightMarks(root, h.id);
+            notesRef.current.delete(h.id);
+          }
+        }
+      },
+      () => {}, // keep what's painted
+    );
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey, initial]);
 
@@ -441,6 +493,7 @@ export function HighlightLayer({
     if (!root || menu?.mode !== "edit") return;
     const id = canon(menu.id);
     removeHighlightMarks(root, id); // optimistic
+    removedRef.current.add(id);
     notesRef.current.delete(id);
     setMenu(null);
     // A highlight removed while still being created is deleted once the

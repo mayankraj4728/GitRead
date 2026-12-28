@@ -974,6 +974,16 @@ body.zen .reader-main {
 .pink-dark .prose-reader mark.reader-highlight:hover {
   background: color-mix(in oklch, var(--hl) 42%, transparent);
 }
+/* The tinted light themes' pages are already colored, which takes a little
+   off every highlight (pink on Pink Light most). 42% brings each color back
+   to the classic Light theme's visibility (checked: OKLab ΔE ≥ 10 for all 5
+   colors × 8 themes; text on a highlight stays ≥ 10:1). */
+:is(.warm-light, .green-light, .pink-light) .prose-reader mark.reader-highlight {
+  background: color-mix(in oklch, var(--hl) 42%, transparent);
+}
+:is(.warm-light, .green-light, .pink-light) .prose-reader mark.reader-highlight:hover {
+  background: color-mix(in oklch, var(--hl) 56%, transparent);
+}
 .prose-reader mark.reader-highlight[data-color="yellow"] { --hl: oklch(0.86 0.17 95); }
 .prose-reader mark.reader-highlight[data-color="green"]  { --hl: oklch(0.8 0.16 150); }
 .prose-reader mark.reader-highlight[data-color="blue"]   { --hl: oklch(0.75 0.13 245); }

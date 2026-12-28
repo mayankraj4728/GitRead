@@ -24,6 +24,7 @@ import { SWATCH, docHref } from "@/lib/highlight-colors";
 import { isLessonPath } from "@/lib/lessons";
 import { cn, fileToTitle, timeAgo } from "@/lib/utils";
 import { toast } from "@/stores/toast";
+import { startNavigation } from "@/stores/nav-pending";
 import { HIGHLIGHT_COLORS, type HighlightColor, type HighlightInfo } from "@/types";
 
 // ── Tree model ───────────────────────────────────────────────────
@@ -149,14 +150,13 @@ export function HighlightsBrowser({ initial }: Props) {
   // Bumped by every edit, so a slower background sync can't undo one.
   const editsRef = useRef(0);
 
-  // The router cache (next.config staleTimes) can serve this page — and the
-  // reader pages it links to — from a visit up to 2 minutes ago, before the
-  // highlights made, recolored or removed in the reader since. Paint the
-  // cached copy instantly, then: refresh() drops every cached page so files
-  // open with their current highlights, and the API re-syncs this list
-  // (`items` is local state, so it doesn't follow the refreshed `initial`).
+  // The router cache (next.config staleTimes) can serve this page from a
+  // visit up to 2 minutes ago, before highlights made, recolored or removed
+  // in the reader since. Paint the cached copy instantly, then re-sync from
+  // the API. (No router.refresh(): it empties the whole router cache,
+  // including prefetched pages, which made every later click slow. Reader
+  // pages re-check their own highlights on open instead — see HighlightLayer.)
   useEffect(() => {
-    router.refresh();
     const edits = editsRef.current;
     let live = true;
     fetchAllHighlights().then(
@@ -232,20 +232,18 @@ export function HighlightsBrowser({ initial }: Props) {
     const paint = (from: HighlightColor, to: HighlightColor) =>
       setItems((list) => list.map((h) => (h.id === id && h.color === from ? { ...h, color: to } : h)));
     paint(prev, next);
-    recolorHighlight(id, next).then(
-      // Drop cached reader pages (staleTimes) so the file opens in its new color.
-      () => router.refresh(),
-      () => {
-        paint(next, prev);
-        toast.error("Couldn't change the highlight color");
-      },
-    );
-  }, [router]);
+    recolorHighlight(id, next).catch(() => {
+      paint(next, prev);
+      toast.error("Couldn't change the highlight color");
+    });
+  }, []);
 
   const goTo = useCallback(
     (h: HighlightInfo) => {
       setMenuId(null);
-      router.push(docHref(h.repoFullName, h.filePath, h.id));
+      const href = docHref(h.repoFullName, h.filePath, h.id);
+      startNavigation(href);
+      router.push(href);
     },
     [router],
   );

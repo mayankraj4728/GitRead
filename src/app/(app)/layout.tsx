@@ -5,6 +5,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { SessionGuard } from "@/components/layout/session-guard";
 import { AppOverlays } from "@/components/command/app-overlays";
 import { Toaster } from "@/components/ui/toaster";
+import { NavPending } from "@/components/layout/nav-pending";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -20,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           login: session.user.githubLogin,
         }}
       />
-      {children}
+      <NavPending>{children}</NavPending>
       <MobileNav />
       <AppOverlays />
       <Toaster />
