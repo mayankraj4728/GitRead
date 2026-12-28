@@ -303,9 +303,6 @@ prisma/                          schema + migrations
 - [x] Persistent multi-color highlights and read aloud
 - [x] Notes on highlights, course progress, Jupyter notebooks, HTML sanitizing
 - [x] Highlights page, reading heatmap & streaks, 8 themes, break reminders, Legible font
-- [ ] Markdown export of highlights
-- [ ] What changed since you last read
-- [ ] Offline reading (PWA)
 
 ---
 
