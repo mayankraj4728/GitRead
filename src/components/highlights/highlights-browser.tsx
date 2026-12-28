@@ -19,21 +19,12 @@ import {
   X,
 } from "lucide-react";
 import { useClickOutside } from "@/hooks/use-click-outside";
-import {
-  fetchAllHighlights,
-  recolorHighlight,
-  updateHighlightNote,
-} from "@/lib/highlights-client";
+import { fetchAllHighlights, recolorHighlight } from "@/lib/highlights-client";
 import { SWATCH, docHref } from "@/lib/highlight-colors";
 import { isLessonPath } from "@/lib/lessons";
 import { cn, fileToTitle, timeAgo } from "@/lib/utils";
 import { toast } from "@/stores/toast";
-import {
-  HIGHLIGHT_COLORS,
-  MAX_NOTE_CHARS,
-  type HighlightColor,
-  type HighlightInfo,
-} from "@/types";
+import { HIGHLIGHT_COLORS, type HighlightColor, type HighlightInfo } from "@/types";
 
 // ── Tree model ───────────────────────────────────────────────────
 
@@ -151,8 +142,10 @@ export function HighlightsBrowser({ initial }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   /** Free-text search over highlight text, notes and file paths. */
   const [query, setQuery] = useState("");
-  /** The highlight shown in the right-hand preview panel (last one clicked). */
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  // Stats and activity depend on "now" and the local time zone, which the
+  // server doesn't share — render them only in the browser (no hydration mismatch).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   // Bumped by every edit, so a slower background sync can't undo one.
   const editsRef = useRef(0);
 
@@ -217,10 +210,7 @@ export function HighlightsBrowser({ initial }: Props) {
     () => buildTree(color ? searched.filter((h) => h.color === color) : searched),
     [searched, color],
   );
-  const preview = useMemo(
-    () => (previewId ? (items.find((h) => h.id === previewId) ?? null) : null),
-    [items, previewId],
-  );
+
   const groups = useMemo(() => groupByFile(visible), [visible]);
 
   /** Pick a file in the tree (again to clear); the list jumps back to its top. */
@@ -251,29 +241,6 @@ export function HighlightsBrowser({ initial }: Props) {
       },
     );
   }, [router]);
-
-  /** Optimistic note edit (empty removes it); rolls back on failure. */
-  const saveNote = useCallback(
-    (id: string, prev: string | null, text: string) => {
-      const next = text.trim() ? text.trim().slice(0, MAX_NOTE_CHARS) : null;
-      if (next === prev) return;
-      editsRef.current++;
-      const paint = (from: string | null, to: string | null) =>
-        setItems((list) => list.map((h) => (h.id === id && h.note === from ? { ...h, note: to } : h)));
-      paint(prev, next);
-      updateHighlightNote(id, next).then(
-        () => {
-          toast.success(next ? "Note saved" : "Note removed");
-          router.refresh(); // reader pages cache notes too (staleTimes)
-        },
-        () => {
-          paint(next, prev);
-          toast.error("Couldn't save note");
-        },
-      );
-    },
-    [router],
-  );
 
   const goTo = useCallback(
     (h: HighlightInfo) => {
@@ -408,11 +375,7 @@ export function HighlightsBrowser({ initial }: Props) {
                           key={h.id}
                           highlight={h}
                           open={menuId === h.id}
-                          active={previewId === h.id}
-                          onToggle={() => {
-                            setPreviewId(h.id);
-                            setMenuId((cur) => (cur === h.id ? null : h.id));
-                          }}
+                          onToggle={() => setMenuId((cur) => (cur === h.id ? null : h.id))}
                           onClose={closeMenu}
                           onRecolor={(c) => recolor(h.id, h.color, c)}
                           onGo={() => goTo(h)}
@@ -427,25 +390,16 @@ export function HighlightsBrowser({ initial }: Props) {
         )}
       </main>
 
-      {/* Right column (wide screens): search + preview of the clicked highlight. */}
+      {/* Right column (wide screens): search, stats, recent activity. */}
       {items.length > 0 && (
-        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] overflow-y-auto border-l border-border px-6 py-8 xl:block">
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] space-y-8 overflow-y-auto border-l border-border px-6 py-8 xl:block">
           <SearchBox value={query} onChange={setQuery} />
-          <div className="mt-6">
-            {preview ? (
-              <PreviewPanel
-                key={preview.id}
-                highlight={preview}
-                onClose={() => setPreviewId(null)}
-                onSaveNote={(text) => saveNote(preview.id, preview.note, text)}
-                onGo={() => goTo(preview)}
-              />
-            ) : (
-              <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                Click a highlight to preview it here, with the text around it and your note.
-              </p>
-            )}
-          </div>
+          {mounted && (
+            <>
+              <StatsPanel items={items} selected={selectedFile?.key ?? null} onSelectFile={selectFile} />
+              <ActivityPanel items={items} selected={selectedFile?.key ?? null} onSelectFile={selectFile} />
+            </>
+          )}
         </aside>
       )}
     </div>
@@ -657,7 +611,6 @@ function FileHeading({ repo, path, count }: { repo: string; path: string; count:
 function HighlightCard({
   highlight: h,
   open,
-  active,
   onToggle,
   onClose,
   onRecolor,
@@ -665,8 +618,6 @@ function HighlightCard({
 }: {
   highlight: HighlightInfo;
   open: boolean;
-  /** Shown in the preview panel. */
-  active?: boolean;
   onToggle: () => void;
   onClose: () => void;
   onRecolor: (c: HighlightColor) => void;
@@ -689,7 +640,7 @@ function HighlightCard({
         aria-haspopup="menu"
         className={cn(
           "w-full rounded-xl border border-l-4 bg-card px-4 py-3 text-left transition-colors hover:bg-muted/60",
-          open || active ? "border-accent/40" : "border-border",
+          open ? "border-accent/40" : "border-border",
         )}
         style={{ borderLeftColor: SWATCH[h.color] }}
       >
@@ -707,7 +658,9 @@ function HighlightCard({
             <span className="line-clamp-3 whitespace-pre-wrap break-words">{h.note}</span>
           </span>
         )}
-        <span className="mt-2 block text-xs text-muted-foreground">{timeAgo(h.createdAt)}</span>
+        <span className="mt-2 block text-xs text-muted-foreground" suppressHydrationWarning>
+          {timeAgo(h.createdAt)}
+        </span>
       </button>
 
       <AnimatePresence>
@@ -791,109 +744,210 @@ function SearchBox({
   );
 }
 
-/** Surrounding text stored with the highlight, whitespace collapsed. */
-function squash(s: string): string {
-  return s.replace(/\s+/g, " ");
+// ── Right column: stats + recent activity ────────────────────────
+
+const DAY_MS = 86_400_000;
+
+/** Local midnight of a date, as a timestamp — the key for "same day". */
+function dayStart(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
-/** Right-hand panel: the clicked highlight in context, its note (editable), and links. */
-function PreviewPanel({
-  highlight: h,
-  onClose,
-  onSaveNote,
-  onGo,
+/** "Today", "Yesterday", "Tuesday" (this week) or "Dec 12". */
+function dayLabel(start: number): string {
+  const diff = Math.round((dayStart(new Date()) - start) / DAY_MS);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  const d = new Date(start);
+  if (diff < 7) return d.toLocaleDateString("en", { weekday: "long" });
+  return d.toLocaleDateString("en", { month: "short", day: "numeric" });
+}
+
+function PanelHeading({ children }: { children: React.ReactNode }) {
+  return <h2 className="mb-3 text-sm font-semibold tracking-tight">{children}</h2>;
+}
+
+function StatTile({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border border-border bg-card px-3 py-2.5">
+      <p className="text-xl font-semibold tabular-nums tracking-tight">{value.toLocaleString()}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+/** A file row in the right column: picks the file in the list, like the tree. */
+function FileButton({
+  fkey,
+  path,
+  active,
+  onSelect,
+  children,
 }: {
-  highlight: HighlightInfo;
-  onClose: () => void;
-  onSaveNote: (text: string) => void;
-  onGo: () => void;
+  fkey: string;
+  path: string;
+  active: boolean;
+  onSelect: (key: string) => void;
+  children: React.ReactNode;
 }) {
-  const [draft, setDraft] = useState(h.note ?? "");
-  const dirty = draft.trim() !== (h.note ?? "");
-  const prefix = squash(h.prefix).trimStart();
-  const suffix = squash(h.suffix).trimEnd();
+  return (
+    <button
+      onClick={() => onSelect(fkey)}
+      title={path}
+      aria-pressed={active}
+      className={cn(
+        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
+        active
+          ? "bg-accent-muted font-medium text-accent"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <FileText className="size-4 shrink-0 opacity-70" />
+      {children}
+    </button>
+  );
+}
+
+/** Totals, a per-color breakdown and the most-highlighted files (all highlights, unfiltered). */
+function StatsPanel({
+  items,
+  selected,
+  onSelectFile,
+}: {
+  items: HighlightInfo[];
+  selected: string | null;
+  onSelectFile: (key: string) => void;
+}) {
+  const stats = useMemo(() => {
+    const weekAgo = Date.now() - 7 * DAY_MS;
+    const byColor = Object.fromEntries(HIGHLIGHT_COLORS.map((c) => [c, 0])) as Record<HighlightColor, number>;
+    const byFile = new Map<string, { path: string; count: number }>();
+    let week = 0;
+    let notes = 0;
+    for (const h of items) {
+      if (h.color in byColor) byColor[h.color]++;
+      if (new Date(h.createdAt).getTime() >= weekAgo) week++;
+      if (h.note) notes++;
+      const k = fileKey(h);
+      const f = byFile.get(k);
+      if (f) f.count++;
+      else byFile.set(k, { path: h.filePath, count: 1 });
+    }
+    const topFiles = [...byFile.entries()]
+      .map(([key, f]) => ({ key, ...f }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+    const maxColor = Math.max(1, ...Object.values(byColor));
+    return { week, notes, files: byFile.size, byColor, maxColor, topFiles };
+  }, [items]);
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="size-2.5 rounded-full" style={{ backgroundColor: SWATCH[h.color] }} aria-hidden />
-        {capitalize(h.color)} · {timeAgo(h.createdAt)}
-        <button
-          onClick={onClose}
-          aria-label="Close preview"
-          className="ml-auto grid size-6 place-items-center rounded-md transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <X className="size-3.5" />
-        </button>
+    <section aria-label="Stats">
+      <PanelHeading>Overview</PanelHeading>
+      <div className="grid grid-cols-2 gap-2">
+        <StatTile label="Highlights" value={items.length} />
+        <StatTile label="This week" value={stats.week} />
+        <StatTile label="Files" value={stats.files} />
+        <StatTile label="With notes" value={stats.notes} />
       </div>
 
-      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">
-        {prefix && <span className="text-muted-foreground">…{prefix}</span>}
-        <span
-          className="rounded-[3px] [box-decoration-break:clone] [-webkit-box-decoration-break:clone]"
-          style={{ backgroundColor: tint(h.color) }}
-        >
-          {h.text}
-        </span>
-        {suffix && <span className="text-muted-foreground">{suffix}…</span>}
-      </p>
+      {/* One labeled bar per color — the name and count carry identity, the
+          swatch-colored bar only shows proportion. */}
+      <ul className="mt-5 space-y-2" aria-label="Highlights by color">
+        {HIGHLIGHT_COLORS.map((c) => {
+          const n = stats.byColor[c];
+          return (
+            <li key={c} className="flex items-center gap-2 text-xs" title={`${capitalize(c)}: ${n}`}>
+              <span className="w-12 shrink-0 text-muted-foreground">{capitalize(c)}</span>
+              <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                {n > 0 && (
+                  <span
+                    className="block h-full rounded-full"
+                    style={{ width: `${(n / stats.maxColor) * 100}%`, backgroundColor: SWATCH[c] }}
+                  />
+                )}
+              </span>
+              <span className="w-6 shrink-0 text-right tabular-nums text-muted-foreground">{n}</span>
+            </li>
+          );
+        })}
+      </ul>
 
-      <Link
-        href={docHref(h.repoFullName, h.filePath)}
-        className="group mt-4 flex min-w-0 items-start gap-2 text-sm"
-        title={h.filePath}
-      >
-        <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-accent" />
-        <span className="min-w-0">
-          <span className="block truncate font-medium group-hover:text-accent">{displayName(h.filePath)}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {splitRepo(h.repoFullName).name} · {h.filePath}
-          </span>
-        </span>
-      </Link>
+      <h3 className="mb-1.5 mt-6 text-xs font-medium text-muted-foreground">Most highlighted</h3>
+      <ul className="space-y-0.5">
+        {stats.topFiles.map((f) => (
+          <li key={f.key}>
+            <FileButton fkey={f.key} path={f.path} active={selected === f.key} onSelect={onSelectFile}>
+              <span className="min-w-0 flex-1 truncate">{displayName(f.path)}</span>
+              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{f.count}</span>
+            </FileButton>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
-      <label className="mt-4 block text-xs font-medium text-muted-foreground" htmlFor={`note-${h.id}`}>
-        Note
-      </label>
-      <textarea
-        id={`note-${h.id}`}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && dirty) {
-            e.preventDefault();
-            onSaveNote(draft);
-          }
-        }}
-        maxLength={MAX_NOTE_CHARS}
-        rows={4}
-        placeholder="Add a note…"
-        className="mt-1.5 block w-full resize-y rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
-      />
-      {dirty && (
-        <div className="mt-2 flex items-center justify-end gap-1">
-          <button
-            onClick={() => setDraft(h.note ?? "")}
-            className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => onSaveNote(draft)}
-            className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground transition-opacity hover:opacity-90"
-          >
-            Save note
-          </button>
-        </div>
-      )}
+/** The last few days with highlighting activity, newest first. */
+function ActivityPanel({
+  items,
+  selected,
+  onSelectFile,
+}: {
+  items: HighlightInfo[];
+  selected: string | null;
+  onSelectFile: (key: string) => void;
+}) {
+  const days = useMemo(() => {
+    // items are newest first, so days and files come out in recency order.
+    const out: { start: number; files: { key: string; path: string; count: number }[] }[] = [];
+    for (const h of items) {
+      const start = dayStart(new Date(h.createdAt));
+      let day = out[out.length - 1];
+      if (!day || day.start !== start) {
+        if (out.length === 5) break;
+        day = { start, files: [] };
+        out.push(day);
+      }
+      const k = fileKey(h);
+      const f = day.files.find((x) => x.key === k);
+      if (f) f.count++;
+      else day.files.push({ key: k, path: h.filePath, count: 1 });
+    }
+    return out;
+  }, [items]);
 
-      <button
-        onClick={onGo}
-        className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
-      >
-        Go to highlight <ArrowUpRight className="size-4" />
-      </button>
-    </div>
+  return (
+    <section aria-label="Recent activity">
+      <PanelHeading>Recent activity</PanelHeading>
+      <ol className="space-y-4">
+        {days.map((d) => {
+          const total = d.files.reduce((n, f) => n + f.count, 0);
+          return (
+            <li key={d.start}>
+              <p className="mb-1 flex items-baseline justify-between text-xs">
+                <span className="font-medium text-foreground">{dayLabel(d.start)}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {total} {total === 1 ? "highlight" : "highlights"}
+                </span>
+              </p>
+              <ul className="space-y-0.5 border-l border-border pl-2">
+                {d.files.map((f) => (
+                  <li key={f.key}>
+                    <FileButton fkey={f.key} path={f.path} active={selected === f.key} onSelect={onSelectFile}>
+                      <span className="min-w-0 flex-1 truncate">{displayName(f.path)}</span>
+                      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                        {f.count}
+                      </span>
+                    </FileButton>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
