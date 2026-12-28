@@ -36,18 +36,31 @@ export async function loadReadingActivity(userId: string): Promise<ReadingActivi
   // 53 weeks back from the end of this week is at most 377 days.
   const since = new Date(Date.now() - 380 * DAY_MS);
   const sinceKey = since.toISOString().slice(0, 10);
+  // ReadingDay is optional here: if its table is unavailable (e.g. a deploy
+  // that hasn't run the migration yet) the derived history still shows.
+  const tracked = <T,>(q: Promise<T>, fallback: T) =>
+    q.catch((err) => {
+      console.warn("[reading] ReadingDay unavailable:", err);
+      return fallback;
+    });
   const [days, firstTracked, highlights, progress, history] = await Promise.all([
-    prisma.readingDay.findMany({
-      // Day keys are zero-padded ISO dates, so string order is date order.
-      where: { userId, day: { gte: sinceKey } },
-      select: { day: true, seconds: true },
-      orderBy: { day: "asc" },
-    }),
-    prisma.readingDay.findFirst({
-      where: { userId },
-      orderBy: { day: "asc" },
-      select: { day: true },
-    }),
+    tracked(
+      prisma.readingDay.findMany({
+        // Day keys are zero-padded ISO dates, so string order is date order.
+        where: { userId, day: { gte: sinceKey } },
+        select: { day: true, seconds: true, events: true },
+        orderBy: { day: "asc" },
+      }),
+      [],
+    ),
+    tracked(
+      prisma.readingDay.findFirst({
+        where: { userId },
+        orderBy: { day: "asc" },
+        select: { day: true },
+      }),
+      null,
+    ),
     prisma.highlight.findMany({
       where: { userId, createdAt: { gte: since } },
       select: { createdAt: true },

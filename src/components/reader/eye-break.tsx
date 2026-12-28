@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Eye, X } from "lucide-react";
 import { useEyeBreak, BREAK_LENGTH_SECONDS } from "@/stores/eye-break";
@@ -26,6 +26,15 @@ export function EyeBreakReminder() {
   const [phase, setPhase] = useState<Phase>("prompt");
   const [left, setLeft] = useState(BREAK_LENGTH_SECONDS);
   const visible = enabled && (due || phase !== "prompt");
+
+  // The counter keeps running while reminders are off; whenever they're
+  // turned (back) on — the switch, another tab — start the 20 minutes fresh
+  // instead of popping up at once.
+  const wasEnabled = useRef(enabled);
+  useEffect(() => {
+    if (enabled && !wasEnabled.current) reset();
+    wasEnabled.current = enabled;
+  }, [enabled, reset]);
 
   // Countdown: one tick a second, then a short "done" before closing.
   useEffect(() => {
@@ -91,7 +100,7 @@ export function EyeBreakReminder() {
                 <>
                   <p className="text-sm font-semibold tracking-tight">Time for an eye break</p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    You&apos;ve been reading for 20 minutes. Look at something about 20 feet (6 m)
+                    You&apos;ve been reading for a while. Look at something about 20 feet (6 m)
                     away for 20 seconds.
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">

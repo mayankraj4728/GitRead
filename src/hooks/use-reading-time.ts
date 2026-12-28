@@ -11,6 +11,8 @@ const TICK_MS = 5_000;
 const IDLE_MS = 2 * 60_000;
 /** How often accumulated time is sent to the server. */
 const FLUSH_MS = 30_000;
+/** BroadcastChannel reader tabs use to agree on which one is in use. */
+const CHANNEL = "gitread:reading-time";
 
 function report(day: string, seconds: number): void {
   try {
@@ -41,8 +43,27 @@ export function useReadingTime(): void {
     let lastInput = Date.now(); // opening a document counts as activity
     const pending = new Map<string, number>(); // day key → seconds
 
+    // Two reader windows can both be visible (side by side, two monitors):
+    // only the one you last interacted with counts, or time would double.
+    // Tabs tell each other about input (at most once a second).
+    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(CHANNEL) : null;
+    let otherInput = 0; // latest input seen in ANOTHER reader tab
+    let lastSent = 0;
+    if (channel) {
+      channel.onmessage = (e: MessageEvent<number>) => {
+        if (typeof e.data === "number") otherInput = Math.max(otherInput, e.data);
+      };
+    }
+    const announce = () => {
+      if (!channel || lastInput - lastSent < 1000) return;
+      lastSent = lastInput;
+      channel.postMessage(lastInput);
+    };
+    announce();
+
     const onInput = () => {
       lastInput = Date.now();
+      announce();
     };
     const inputs = ["scroll", "wheel", "pointerdown", "pointermove", "keydown", "touchstart"] as const;
     for (const type of inputs) window.addEventListener(type, onInput, { passive: true });
@@ -51,6 +72,7 @@ export function useReadingTime(): void {
       if (document.visibilityState !== "visible") return;
       const speaking = useSpeech.getState().status === "speaking";
       if (!speaking && Date.now() - lastInput > IDLE_MS) return;
+      if (!speaking && otherInput > lastInput) return; // another window is the one in use
       const day = dayKey(new Date());
       pending.set(day, (pending.get(day) ?? 0) + TICK_MS / 1000);
       // Same notion of "actively reading" drives the 20-20-20 eye-break reminder.
@@ -76,6 +98,7 @@ export function useReadingTime(): void {
       for (const type of inputs) window.removeEventListener(type, onInput);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", flush);
+      channel?.close();
       flush();
     };
   }, []);

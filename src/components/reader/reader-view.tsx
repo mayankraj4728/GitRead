@@ -17,6 +17,7 @@ import { useRepoSync } from "@/hooks/use-repo-sync";
 import { postProgress } from "@/lib/progress-client";
 import { isLessonPath } from "@/lib/lessons";
 import { FOCUS_PARAM } from "@/lib/highlight-colors";
+import { reportDocOpen } from "@/lib/reading-time";
 import { useReaderNav } from "@/stores/reader-nav";
 import { useSpeech } from "@/stores/speech";
 import type { DocPayload, HighlightInfo } from "@/types";
@@ -62,7 +63,8 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
     return () => stop();
   }, [doc.repoFullName, doc.path, doc.sha]);
 
-  // Record this document in reading history (once per doc).
+  // Record this document in reading history (once per doc), and count the
+  // open toward today's activity on the reading heatmap.
   useEffect(() => {
     postProgress({
       type: "open",
@@ -70,6 +72,7 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
       filePath: doc.path,
       title: doc.title,
     });
+    reportDocOpen(`${doc.repoFullName}:${doc.path}`);
   }, [doc.repoFullName, doc.path, doc.title]);
 
   return (

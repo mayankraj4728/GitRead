@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import {
   MAX_DAY_SECONDS,
+  MAX_REPORT_EVENTS,
   MAX_REPORT_SECONDS,
   parseDayKey,
 } from "@/lib/reading-time";
@@ -12,28 +13,41 @@ import {
 // than a day or so from the server's clock. Anything further is rejected.
 const MAX_SKEW_MS = 2 * 86_400_000;
 
+/** A whole number in [0, max], or null. Missing counts as 0. */
+function count(v: unknown, max: number): number | null {
+  if (v === undefined) return 0;
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
+}
+
 /**
- * Add actively-read seconds to one of the user's days: { day, seconds }.
- * `day` is the browser's local date ("YYYY-MM-DD"). Fire-and-forget from the
- * reader (see useReadingTime), so it answers with an empty 204.
+ * Add to one of the user's days: { day, seconds?, events? }. `day` is the
+ * browser's local date ("YYYY-MM-DD"); `seconds` is actively-read time (see
+ * useReadingTime), `events` reading actions (document opened, highlight
+ * made — see reportReadingEvent). Fire-and-forget, so it answers 204.
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return new Response(null, { status: 401 });
   const userId = session.user.id;
+  // Only the app's own JSON fetches (cheap hardening against form posts).
+  if (!req.headers.get("content-type")?.includes("application/json")) {
+    return new Response(null, { status: 415 });
+  }
 
-  let body: { day?: unknown; seconds?: unknown };
+  let body: { day?: unknown; seconds?: unknown; events?: unknown };
   try {
     body = await req.json();
   } catch {
     return new Response(null, { status: 400 });
   }
-
   if (!body || typeof body !== "object") return new Response(null, { status: 400 });
+
   const day = typeof body.day === "string" ? body.day : "";
   const date = parseDayKey(day);
-  const seconds = Math.round(Number(body.seconds));
-  if (!date || !Number.isFinite(seconds) || seconds < 1 || seconds > MAX_REPORT_SECONDS) {
+  const seconds = count(body.seconds, MAX_REPORT_SECONDS);
+  const events = count(body.events, MAX_REPORT_EVENTS);
+  if (!date || seconds === null || events === null || seconds + events === 0) {
     return new Response(null, { status: 400 });
   }
   // parseDayKey gives the server's local midnight; compare loosely.
@@ -44,8 +58,8 @@ export async function POST(req: NextRequest) {
   const add = () =>
     prisma.readingDay.upsert({
       where: { userId_day: { userId, day } },
-      create: { userId, day, seconds },
-      update: { seconds: { increment: seconds } },
+      create: { userId, day, seconds, events },
+      update: { seconds: { increment: seconds }, events: { increment: events } },
     });
 
   let row;

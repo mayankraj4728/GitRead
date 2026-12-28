@@ -195,7 +195,7 @@ model Highlight {
   @@index([userId, repoFullName, filePath])
 }
 
-/// Seconds spent actively reading on one calendar day — powers the
+/// Seconds spent actively reading (and reading actions) on one calendar day — powers the
 /// dashboard's reading heatmap and streak. `day` is the reader's LOCAL date
 /// ("YYYY-MM-DD", sent by the browser), so a day means the user's own day
 /// whatever the server's time zone.
@@ -204,6 +204,11 @@ model ReadingDay {
   userId    String
   day       String
   seconds   Int      @default(0)
+  /// Reading actions that day (documents opened, highlights made), and for
+  /// days before tracking existed a one-time snapshot of the history derived
+  /// from progress / history / highlights. Kept per day so it never shrinks
+  /// when those sources move on (they keep only each file's latest date).
+  events    Int      @default(0)
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -52,6 +52,8 @@ interface Cell {
   highlights: number;
   /** Lessons completed that day. */
   lessons: number;
+  /** All reading actions (stored or derived, whichever is larger). */
+  events: number;
   /** 0–4: the higher of the reading-time and activity shades. */
   shade: number;
   /** Later this week — not drawn. */
@@ -73,11 +75,14 @@ function perDay(times: string[]): Map<string, number> {
   return out;
 }
 
-function build(activity: ReadingActivity, now: Date, weekCount: number) {
-  const seconds = new Map(activity.days.map((d) => [d.day, d.seconds]));
+/**
+ * Activity derived from timestamps, per LOCAL day: distinct files opened or
+ * read (a file opened and scrolled the same day counts once), highlights
+ * made and lessons completed.
+ */
+function derive(activity: ReadingActivity) {
   const highlights = perDay(activity.highlightTimes);
   const lessons = perDay(activity.completedTimes);
-  // A file opened and scrolled the same day counts once.
   const docSets = new Map<string, Set<string>>();
   for (const t of activity.docTouches) {
     const k = dayKey(new Date(t.at));
@@ -86,13 +91,41 @@ function build(activity: ReadingActivity, now: Date, weekCount: number) {
     docSets.set(k, set);
   }
   const docs = (k: string) => docSets.get(k)?.size ?? 0;
-  const events = (k: string) => docs(k) + (highlights.get(k) ?? 0) + (lessons.get(k) ?? 0);
+  const count = (k: string) => docs(k) + (highlights.get(k) ?? 0) + (lessons.get(k) ?? 0);
+  const keys = new Set([...docSets.keys(), ...highlights.keys(), ...lessons.keys()]);
+  return { highlights, lessons, docs, count, keys };
+}
+
+/**
+ * Days of derived history older than anything stored — to be saved once
+ * (POST /api/reading-activity), so they stop fading as their sources move on.
+ */
+function historySnapshot(activity: ReadingActivity): { day: string; events: number }[] {
+  const { count, keys } = derive(activity);
+  const firstStored = activity.days.reduce<string | null>(
+    (min, d) => (min === null || d.day < min ? d.day : min),
+    null,
+  );
+  return [...keys]
+    .filter((k) => k !== "NaN-NaN-NaN" && (firstStored === null || k < firstStored))
+    .map((day) => ({ day, events: count(day) }))
+    .filter((d) => d.events > 0);
+}
+
+function build(activity: ReadingActivity, now: Date, weekCount: number) {
+  const seconds = new Map(activity.days.map((d) => [d.day, d.seconds]));
+  const stored = new Map(activity.days.map((d) => [d.day, d.events]));
+  const { highlights, lessons, docs, count, keys } = derive(activity);
+  // Stored actions and derived activity describe the same things (opens,
+  // highlights), so a day takes the larger of the two rather than the sum.
+  const events = (k: string) => Math.max(stored.get(k) ?? 0, count(k));
 
   // Active days (for streaks): tracked reading time OR any activity — so the
   // history from before time tracking counts too.
   const active = new Set<string>();
   for (const [k, s] of seconds) if (s >= ACTIVE_DAY_SECONDS) active.add(k);
-  for (const k of [...docSets.keys(), ...highlights.keys(), ...lessons.keys()]) active.add(k);
+  for (const [k, e] of stored) if (e > 0) active.add(k);
+  for (const k of keys) active.add(k);
 
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const start = addDays(today, -today.getDay() - (weekCount - 1) * 7);
@@ -115,6 +148,7 @@ function build(activity: ReadingActivity, now: Date, weekCount: number) {
         docs: docs(key),
         highlights: highlights.get(key) ?? 0,
         lessons: lessons.get(key) ?? 0,
+        events: events(key),
         shade: Math.max(level(sec), activityLevel(events(key))),
         future: date > today,
       };
@@ -176,6 +210,10 @@ function tooltipLine(c: Cell): string {
   if (c.docs > 0) parts.push(plural(c.docs, "file", "files"));
   if (c.highlights > 0) parts.push(plural(c.highlights, "highlight", "highlights"));
   if (c.lessons > 0) parts.push(`${plural(c.lessons, "lesson", "lessons")} done`);
+  // Older days whose details have moved on: only the saved total is left.
+  if (c.docs + c.highlights + c.lessons === 0 && c.events > 0) {
+    parts.push(plural(c.events, "reading activity", "reading activities"));
+  }
   return parts.length ? parts.join(" · ") : "No activity";
 }
 
@@ -189,25 +227,52 @@ export function ReadingHeatmap({ initial }: Props) {
   // highlighted. Re-fetch on mount (after a beat, so the reader's last
   // reading-time report, sent as you left it, has landed).
   const [activity, setActivity] = useState(initial);
-  useEffect(() => {
-    let live = true;
-    const t = setTimeout(() => {
-      fetch("/api/reading-activity", { cache: "no-store" })
-        .then((r) => (r.ok ? (r.json() as Promise<ReadingActivity>) : null))
-        .then((fresh) => live && fresh && setActivity(fresh))
-        .catch(() => {});
-    }, 800);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, []);
-
+  const [hover, setHover] = useState<{ cell: Cell; x: number; y: number } | null>(null);
   // Everything here depends on "today" in the user's time zone (which the
   // server doesn't know) and on the card's width — so it renders after mount
   // (skeleton until then).
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
+
+  const snapshotSent = useRef(false);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      fetch("/api/reading-activity", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<ReadingActivity>) : null))
+        .then((fresh) => {
+          if (!live || !fresh) return;
+          setActivity(fresh);
+          setHover(null); // its numbers may have changed
+          // Save the pre-tracking history once (idempotent on the server).
+          if (!snapshotSent.current) {
+            snapshotSent.current = true;
+            const days = historySnapshot(fresh);
+            if (days.length > 0) {
+              void fetch("/api/reading-activity", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ days }),
+              }).catch(() => {});
+            }
+          }
+        })
+        .catch(() => {});
+    const t = setTimeout(load, 800);
+    // A Home tab left open (overnight, or while reading in another tab):
+    // refresh "today" and the data when it's looked at again.
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      setNow(new Date());
+      void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      live = false;
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const [weekCount, setWeekCount] = useState<number | null>(null);
@@ -233,7 +298,6 @@ export function ReadingHeatmap({ initial }: Props) {
     [activity, now, weekCount],
   );
 
-  const [hover, setHover] = useState<{ cell: Cell; x: number; y: number } | null>(null);
   // Touch has no "pointer left": a tap anywhere else closes the tooltip.
   useEffect(() => {
     if (!hover) return;

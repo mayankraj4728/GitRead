@@ -14,6 +14,9 @@ export const ACTIVE_DAY_SECONDS = 60;
 /** Most seconds the API accepts in one report (the client flushes every 30s). */
 export const MAX_REPORT_SECONDS = 600;
 
+/** Most reading actions (opens, highlights) accepted in one report. */
+export const MAX_REPORT_EVENTS = 20;
+
 /** Hard ceiling for one day's total. */
 export const MAX_DAY_SECONDS = 86_400;
 
@@ -113,8 +116,11 @@ export function formatDuration(sec: number): string {
  * does the bucketing.
  */
 export interface ReadingActivity {
-  /** Tracked seconds of active reading per local day ("YYYY-MM-DD"). */
-  days: { day: string; seconds: number }[];
+  /**
+   * Per local day ("YYYY-MM-DD"): tracked seconds of active reading, and
+   * recorded reading actions (incl. the one-time snapshot of older history).
+   */
+  days: { day: string; seconds: number; events: number }[];
   /** Highlight creation times. */
   highlightTimes: string[];
   /**
@@ -126,4 +132,32 @@ export interface ReadingActivity {
   docTouches: { at: string; file: string }[];
   /** Lesson completion times. */
   completedTimes: string[];
+}
+
+/** Report reading actions (document opened, highlight made) for today. */
+export function reportReadingEvent(events = 1): void {
+  try {
+    void fetch("/api/reading-time", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ day: dayKey(new Date()), events }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    /* ignore */
+  }
+}
+
+const openedToday = new Set<string>();
+
+/**
+ * Count a document open toward today's activity — once per file per day (the
+ * heatmap counts distinct files), which also absorbs React's dev-mode double
+ * effects and re-opens of the same file.
+ */
+export function reportDocOpen(file: string): void {
+  const key = `${dayKey(new Date())}|${file}`;
+  if (openedToday.has(key)) return;
+  openedToday.add(key);
+  reportReadingEvent();
 }

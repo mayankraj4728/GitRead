@@ -60,7 +60,8 @@ export const useReaderPrefs = create<ReaderPrefsState>()(
       toggleZen: () => set((s) => ({ zen: !s.zen })),
       setZen: (zen) => set({ zen }),
       setBreakReminders: (breakReminders) => set({ breakReminders }),
-      reset: () => set({ ...DEFAULTS }),
+      // Typography and voice only: a switched-off break reminder stays off.
+      reset: () => set(({ breakReminders }) => ({ ...DEFAULTS, breakReminders })),
     }),
     {
       name: "gitread:reader-prefs",
@@ -80,4 +81,13 @@ export const useReaderPrefs = create<ReaderPrefsState>()(
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+// Keep every open tab in step: persist writes the whole state on each change
+// and never reads other tabs' writes, so a tab still holding old values would
+// overwrite a change made elsewhere (e.g. turning break reminders off).
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === "gitread:reader-prefs") void useReaderPrefs.persist.rehydrate();
+  });
 }

@@ -31,6 +31,7 @@ import {
 } from "@/types";
 import { cn } from "@/lib/utils";
 import { SWATCH, FOCUS_PARAM } from "@/lib/highlight-colors";
+import { reportReadingEvent } from "@/lib/reading-time";
 
 interface Pos {
   x: number;
@@ -348,6 +349,7 @@ export function HighlightLayer({
       return null;
     }
     const saved = createHighlight({ repoFullName, filePath, sha, color, ...m.anchor }).then((h) => {
+      reportReadingEvent(); // today's activity on the reading heatmap
       resolvedRef.current.set(tempId, h.id);
       setHighlightId(root, tempId, h.id);
       const note = notesRef.current.get(tempId);
