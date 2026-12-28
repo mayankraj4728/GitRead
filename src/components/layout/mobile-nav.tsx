@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Home, Library, Search, Moon, Sun } from "lucide-react";
+import { Home, Library, Highlighter, Search, Moon, Sun } from "lucide-react";
 import { useUi } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,12 @@ export function MobileNav() {
     <nav className="zen-hide fixed inset-x-0 bottom-0 z-40 flex h-14 items-stretch border-t border-border bg-background/90 backdrop-blur lg:hidden">
       <Item href="/dashboard" active={pathname === "/dashboard"} icon={Home} label="Home" />
       <Item href="/repos" active={pathname.startsWith("/repos")} icon={Library} label="Library" />
+      <Item
+        href="/highlights"
+        active={pathname.startsWith("/highlights")}
+        icon={Highlighter}
+        label="Highlights"
+      />
       <Button
         onClick={() => openOverlay(inReader && repoFullName ? "search" : "palette")}
         icon={Search}

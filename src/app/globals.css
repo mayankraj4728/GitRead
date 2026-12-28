@@ -842,6 +842,19 @@ body.zen .reader-main {
   border-color: color-mix(in srgb, var(--hl) 65%, transparent);
 }
 
+/* Flash when opened from the Highlights page (see HighlightLayer): blink
+   3 times. Only the midpoint is keyed, so each blink starts and ends at the
+   mark's own tint in every theme. */
+@keyframes hl-flash {
+  50% {
+    background: color-mix(in oklch, var(--hl) 80%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--hl) 55%, transparent);
+  }
+}
+.prose-reader mark.reader-highlight.hl-flash {
+  animation: hl-flash 0.6s ease-in-out 3;
+}
+
 /* A highlight with a note: dotted underline (no layout shift); the note
    itself shows as a tooltip on hover and in the menu on click. */
 .prose-reader mark.reader-highlight[data-note] {

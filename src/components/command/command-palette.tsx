@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import {
   Home,
   Library,
+  Highlighter,
   Search,
   Maximize2,
   Sun,
@@ -81,6 +82,7 @@ export function CommandPalette() {
     const cmds: Item[] = [
       { id: "home", group: "Commands", label: "Go to Home", icon: Home, action: go("/dashboard") },
       { id: "library", group: "Commands", label: "Go to Library", icon: Library, action: go("/repos") },
+      { id: "highlights", group: "Commands", label: "Go to Highlights", keywords: "marks notes annotations", icon: Highlighter, action: go("/highlights") },
       { id: "zen", group: "Commands", label: "Toggle Zen mode", keywords: "focus fullscreen", icon: Maximize2, action: toggleZen },
       { id: "theme-light", group: "Commands", label: "Theme: Light", icon: Sun, action: () => setTheme("light") },
       { id: "theme-dark", group: "Commands", label: "Theme: Dark", icon: Moon, action: () => setTheme("dark") },
@@ -89,7 +91,7 @@ export function CommandPalette() {
       { id: "theme-system", group: "Commands", label: "Theme: System", icon: Monitor, action: () => setTheme("system") },
     ];
     if (repoFullName) {
-      cmds.splice(2, 0, {
+      cmds.splice(3, 0, {
         id: "search",
         group: "Commands",
         label: "Search this repository…",

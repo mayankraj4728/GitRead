@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { Clock, FileText } from "lucide-react";
 import { MarkdownArticle } from "./markdown-article";
 import { ReadingProgressBar } from "./reading-progress-bar";
@@ -15,6 +16,7 @@ import { useApplyReaderPrefs } from "@/hooks/use-apply-reader-prefs";
 import { useRepoSync } from "@/hooks/use-repo-sync";
 import { postProgress } from "@/lib/progress-client";
 import { isLessonPath } from "@/lib/lessons";
+import { FOCUS_PARAM } from "@/lib/highlight-colors";
 import { useReaderNav } from "@/stores/reader-nav";
 import { useSpeech } from "@/stores/speech";
 import type { DocPayload, HighlightInfo } from "@/types";
@@ -35,6 +37,9 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
   const setCurrentPath = useReaderNav((s) => s.setCurrentPath);
   const articleRef = useRef<HTMLDivElement>(null);
   const isLesson = isLessonPath(doc.path);
+  // Opened from the Highlights page: jump to (and flash) this highlight
+  // instead of restoring the saved scroll position.
+  const focusId = useSearchParams().get(FOCUS_PARAM);
   useApplyReaderPrefs();
   useRepoSync(doc.repoFullName, doc.sha);
 
@@ -42,7 +47,7 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
     repoFullName: doc.repoFullName,
     filePath: doc.path,
     title: doc.title,
-    restoreTo,
+    restoreTo: focusId ? null : restoreTo,
     activeHeadingId: activeHeading,
     trackCompletion: isLesson,
     initiallyDone: completed,
@@ -102,6 +107,7 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
             filePath={doc.path}
             sha={doc.sha}
             initial={highlights}
+            focusId={focusId}
           />
           {isLesson && (
             <LessonFooter

@@ -29,15 +29,7 @@ import {
   type HighlightInfo,
 } from "@/types";
 import { cn } from "@/lib/utils";
-
-/** Solid swatch colors — the translucent mark styles live in globals.css. */
-const SWATCH: Record<HighlightColor, string> = {
-  yellow: "oklch(0.86 0.17 95)",
-  green: "oklch(0.8 0.16 150)",
-  blue: "oklch(0.75 0.13 245)",
-  pink: "oklch(0.78 0.14 350)",
-  orange: "oklch(0.78 0.15 60)",
-};
+import { SWATCH, FOCUS_PARAM } from "@/lib/highlight-colors";
 
 interface Pos {
   x: number;
@@ -77,9 +69,26 @@ interface Props {
   sha: string;
   /** Highlights loaded server-side for this document. */
   initial: HighlightInfo[];
+  /** Scroll to this highlight and flash it (from the Highlights page). */
+  focusId?: string | null;
 }
 
 let tempSeq = 0;
+
+/** Length of the focus flash: 3 blinks of `hl-flash` (globals.css). */
+const FLASH_MS = 3 * 600;
+
+/**
+ * Drop `?hl=` from the URL once it has been acted on, so a reload doesn't
+ * flash again. `null` state, per the Next.js docs: passing the current state
+ * (which carries Next's internal keys) would skip syncing the router.
+ */
+function clearFocusParam() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(FOCUS_PARAM)) return;
+  url.searchParams.delete(FOCUS_PARAM);
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+}
 
 /**
  * Selection-driven highlighting: paints stored highlights on load and shows a
@@ -87,7 +96,15 @@ let tempSeq = 0;
  * clicked (recolor / note / copy / remove). Renders OUTSIDE the memoized
  * article so menu state changes never touch the enhanced DOM.
  */
-export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, initial }: Props) {
+export function HighlightLayer({
+  rootRef,
+  docKey,
+  repoFullName,
+  filePath,
+  sha,
+  initial,
+  focusId,
+}: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -136,6 +153,51 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey, initial]);
+
+  // Jump to the highlight the reader came for, then blink it 3 times so it
+  // stands out. Runs after the paint effect above (same component, declared
+  // later). Delayed so it lands after ReaderView's own scroll-to-top on
+  // document switch and after the first layout settles.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !focusId) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const later = (fn: () => void, ms: number) => timers.push(setTimeout(fn, ms));
+
+    later(() => {
+      const marks = Array.from(
+        root.querySelectorAll<HTMLElement>(`mark[data-highlight-id="${CSS.escape(focusId)}"]`),
+      );
+      if (marks.length === 0) {
+        toast.info("That highlight couldn't be found — the document has changed since.");
+        clearFocusParam();
+        return;
+      }
+      const first = marks[0];
+      first.scrollIntoView({ block: "center", behavior: "smooth" });
+
+      later(() => {
+        // Late layout shifts (images, diagrams) can push it off screen mid-scroll.
+        const r = first.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) {
+          // "instant": `html { scroll-behavior: smooth }` would otherwise animate it.
+          first.scrollIntoView({ block: "center", behavior: "instant" });
+        }
+        for (const m of marks) {
+          m.classList.remove("hl-flash");
+          void m.offsetWidth; // restart the animation if it was already applied
+          m.classList.add("hl-flash");
+        }
+        later(() => {
+          for (const m of marks) m.classList.remove("hl-flash");
+          clearFocusParam();
+        }, FLASH_MS + 100);
+      }, 650);
+    }, 350);
+
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docKey, focusId]);
 
   // Open the menu on selection release or on tapping an existing highlight.
   useEffect(() => {

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getAllHighlights } from "@/lib/highlights";
 import { HIGHLIGHT_COLORS, MAX_NOTE_CHARS, type HighlightColor } from "@/types";
 
 // Bound highlight size — a "highlight" of a whole page isn't meaningful and
@@ -45,10 +46,17 @@ function serialize(r: Row) {
   };
 }
 
-/** List highlights for a document: /api/highlights?repo=…&path=… */
+/**
+ * List highlights for a document: /api/highlights?repo=…&path=…
+ * or all of the user's highlights, newest first: /api/highlights?all=1
+ */
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return new Response(null, { status: 401 });
+
+  if (req.nextUrl.searchParams.get("all") === "1") {
+    return Response.json({ highlights: await getAllHighlights() });
+  }
 
   const repoFullName = req.nextUrl.searchParams.get("repo") ?? "";
   const filePath = req.nextUrl.searchParams.get("path") ?? "";
