@@ -7,11 +7,14 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { UserMenu } from "./user-menu";
 import { useUi } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
+import { useNavPending } from "@/stores/nav-pending";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
   { href: "/repos", label: "Library" },
+  // Phones get it from the bottom nav; three links overflow a 360px topbar.
+  { href: "/highlights", label: "Highlights", desktopOnly: true },
 ];
 
 interface Props {
@@ -19,7 +22,10 @@ interface Props {
 }
 
 export function Topbar({ user }: Props) {
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  // While a navigation is in flight, its destination is what's "active".
+  const pendingPath = useNavPending((s) => (s.from === currentPath ? s.href : null));
+  const pathname = pendingPath ?? currentPath;
   const open = useUi((s) => s.open);
   const repoFullName = useReaderNav((s) => s.repoFullName);
 
@@ -67,6 +73,7 @@ export function Topbar({ user }: Props) {
                 className={cn(
                   "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                   active ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+                  item.desktopOnly && "hidden sm:block",
                 )}
               >
                 {item.label}

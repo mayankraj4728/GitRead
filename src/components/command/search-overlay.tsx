@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, FileText, Hash, Type, FileCode } from "lucide-react";
 import { CommandOverlay } from "./command-overlay";
-import { useUi } from "@/stores/ui";
+import { useUi, navigateFromOverlay } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
 import { cn } from "@/lib/utils";
 
@@ -80,9 +80,8 @@ export function SearchOverlay() {
   }, [active]);
 
   const go = (r: SearchResult) => {
-    close();
     const hash = r.headingId ? `#${r.headingId}` : "";
-    router.push(`/read/${repoFullName}/${r.path}${hash}`);
+    navigateFromOverlay(router, `/read/${repoFullName}/${r.path}${hash}`);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {

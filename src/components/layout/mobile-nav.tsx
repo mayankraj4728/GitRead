@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Home, Library, Search, Moon, Sun } from "lucide-react";
+import { Home, Library, Highlighter, Search, Moon, Sun } from "lucide-react";
 import { useUi } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
+import { useNavPending } from "@/stores/nav-pending";
 import { cn } from "@/lib/utils";
 import { oppositeTheme } from "@/lib/themes";
 
@@ -26,7 +27,9 @@ function ThemeIcon({ className }: { className?: string }) {
 
 /** Native-feeling bottom navigation, mobile only. Hidden in Zen mode. */
 export function MobileNav() {
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  // Light up on tap (only while that navigation is pending from this page).
+  const pathname = useNavPending((s) => (s.from === currentPath ? s.href : null)) ?? currentPath;
   const openOverlay = useUi((s) => s.open);
   const repoFullName = useReaderNav((s) => s.repoFullName);
   const { resolvedTheme, setTheme } = useTheme();
@@ -37,6 +40,12 @@ export function MobileNav() {
     <nav className="zen-hide fixed inset-x-0 bottom-0 z-40 flex h-14 items-stretch border-t border-border bg-background/90 backdrop-blur lg:hidden">
       <Item href="/dashboard" active={pathname === "/dashboard"} icon={Home} label="Home" />
       <Item href="/repos" active={pathname.startsWith("/repos")} icon={Library} label="Library" />
+      <Item
+        href="/highlights"
+        active={pathname.startsWith("/highlights")}
+        icon={Highlighter}
+        label="Highlights"
+      />
       <Button
         onClick={() => openOverlay(inReader && repoFullName ? "search" : "palette")}
         icon={Search}

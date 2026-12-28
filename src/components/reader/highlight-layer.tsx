@@ -15,6 +15,7 @@ import {
 } from "./highlighter";
 import {
   createHighlight,
+  fetchDocHighlights,
   recolorHighlight,
   updateHighlightNote,
   deleteHighlight,
@@ -29,15 +30,8 @@ import {
   type HighlightInfo,
 } from "@/types";
 import { cn } from "@/lib/utils";
-
-/** Solid swatch colors — the translucent mark styles live in globals.css. */
-const SWATCH: Record<HighlightColor, string> = {
-  yellow: "oklch(0.86 0.17 95)",
-  green: "oklch(0.8 0.16 150)",
-  blue: "oklch(0.75 0.13 245)",
-  pink: "oklch(0.78 0.14 350)",
-  orange: "oklch(0.78 0.15 60)",
-};
+import { SWATCH, FOCUS_PARAM } from "@/lib/highlight-colors";
+import { reportReadingEvent } from "@/lib/reading-time";
 
 interface Pos {
   x: number;
@@ -77,9 +71,26 @@ interface Props {
   sha: string;
   /** Highlights loaded server-side for this document. */
   initial: HighlightInfo[];
+  /** Scroll to this highlight and flash it (from the Highlights page). */
+  focusId?: string | null;
 }
 
 let tempSeq = 0;
+
+/** Length of the focus flash: 3 blinks of `hl-flash` (globals.css). */
+const FLASH_MS = 3 * 600;
+
+/**
+ * Drop `?hl=` from the URL once it has been acted on, so a reload doesn't
+ * flash again. `null` state, per the Next.js docs: passing the current state
+ * (which carries Next's internal keys) would skip syncing the router.
+ */
+function clearFocusParam() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(FOCUS_PARAM)) return;
+  url.searchParams.delete(FOCUS_PARAM);
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+}
 
 /**
  * Selection-driven highlighting: paints stored highlights on load and shows a
@@ -87,7 +98,15 @@ let tempSeq = 0;
  * clicked (recolor / note / copy / remove). Renders OUTSIDE the memoized
  * article so menu state changes never touch the enhanced DOM.
  */
-export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, initial }: Props) {
+export function HighlightLayer({
+  rootRef,
+  docKey,
+  repoFullName,
+  filePath,
+  sha,
+  initial,
+  focusId,
+}: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -98,6 +117,10 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
   // the server id instead of failing against the temp one.
   const pendingRef = useRef(new Map<string, Promise<string>>());
   const resolvedRef = useRef(new Map<string, string>());
+  // Highlights removed / recolored / re-noted in this tab — a slower server
+  // re-check mustn't repaint, recolor or re-note them from older data.
+  const removedRef = useRef(new Set<string>());
+  const editedRef = useRef(new Set<string>());
 
   /** The id the marks carry right now (temp ids are swapped once saved). */
   const canon = (id: string) => resolvedRef.current.get(id) ?? id;
@@ -136,6 +159,108 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey, initial]);
+
+  // This page may come from the router cache (next.config staleTimes): up to
+  // 2 minutes old, before highlights were added, recolored, re-noted or
+  // removed elsewhere (another document visit, the Highlights page, another
+  // tab). Re-check against the server and fix the difference. Only changes
+  // relative to `initial` are applied, so an edit made in this tab meanwhile
+  // isn't undone by an answer that predates it.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let live = true;
+    const before = new Map(initial.map((h) => [h.id, h]));
+    // Creates still in flight may already be in the answer under their real
+    // id (painted here under a temp id) — wait for them so they're recognised.
+    const settled = () => Promise.allSettled([...pendingRef.current.values()]);
+    Promise.all([fetchDocHighlights(repoFullName, filePath), settled()]).then(
+      async ([fresh]) => {
+        await settled(); // and any started while the request was out
+        if (!live) return;
+        const freshIds = new Set(fresh.map((h) => h.id));
+        const createdHere = new Set(resolvedRef.current.values());
+        for (const h of fresh) {
+          if (removedRef.current.has(h.id) || createdHere.has(h.id) || editedRef.current.has(h.id)) {
+            continue;
+          }
+          const old = before.get(h.id);
+          const painted = !!root.querySelector(`mark[data-highlight-id="${CSS.escape(h.id)}"]`);
+          if (!old) {
+            // New since this page was cached (skip if it can't be anchored).
+            if (!painted && !applyHighlight(root, h, h.id, h.color)) continue;
+          } else if (!painted) {
+            continue; // was orphaned on load — already reported
+          } else if (old.color !== h.color) {
+            setHighlightColor(root, h.id, h.color);
+          }
+          if ((old?.note ?? null) !== h.note) {
+            if (h.note) notesRef.current.set(h.id, h.note);
+            else notesRef.current.delete(h.id);
+            setHighlightNote(root, h.id, h.note);
+          }
+        }
+        for (const h of initial) {
+          if (!freshIds.has(h.id)) {
+            removeHighlightMarks(root, h.id);
+            notesRef.current.delete(h.id);
+          }
+        }
+      },
+      () => {}, // keep what's painted
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docKey, initial]);
+
+  // Jump to the highlight the reader came for, then blink it 3 times so it
+  // stands out. Runs after the paint effect above (same component, declared
+  // later). Delayed so it lands after ReaderView's own scroll-to-top on
+  // document switch and after the first layout settles.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !focusId) return;
+    // Drop ?hl= right away (ReaderView has latched the id). Doing it later
+    // raced the user: history.replaceState goes through Next's router as a
+    // "restore", which cancels a navigation they'd just started.
+    clearFocusParam();
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const later = (fn: () => void, ms: number) => timers.push(setTimeout(fn, ms));
+
+    later(() => {
+      const marks = Array.from(
+        root.querySelectorAll<HTMLElement>(`mark[data-highlight-id="${CSS.escape(focusId)}"]`),
+      );
+      if (marks.length === 0) {
+        toast.info("That highlight couldn't be found — it was removed, or the document changed.");
+        return;
+      }
+      const first = marks[0];
+      first.scrollIntoView({ block: "center", behavior: "smooth" });
+
+      later(() => {
+        // Late layout shifts (images, diagrams) can push it off screen mid-scroll.
+        const r = first.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) {
+          // "instant": `html { scroll-behavior: smooth }` would otherwise animate it.
+          first.scrollIntoView({ block: "center", behavior: "instant" });
+        }
+        for (const m of marks) {
+          m.classList.remove("hl-flash");
+          void m.offsetWidth; // restart the animation if it was already applied
+          m.classList.add("hl-flash");
+        }
+        later(() => {
+          for (const m of marks) m.classList.remove("hl-flash");
+        }, FLASH_MS + 100);
+      }, 650);
+    }, 350);
+
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docKey, focusId]);
 
   // Open the menu on selection release or on tapping an existing highlight.
   useEffect(() => {
@@ -234,6 +359,7 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
       return null;
     }
     const saved = createHighlight({ repoFullName, filePath, sha, color, ...m.anchor }).then((h) => {
+      reportReadingEvent(); // today's activity on the reading heatmap
       resolvedRef.current.set(tempId, h.id);
       setHighlightId(root, tempId, h.id);
       const note = notesRef.current.get(tempId);
@@ -265,6 +391,7 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
     const id = canon(menu.id);
     const prev = menu.color;
     setHighlightColor(root, id, color); // optimistic
+    editedRef.current.add(id);
     setMenu(null);
     serverId(id).then(
       (realId) =>
@@ -324,6 +451,7 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
       setHighlightNote(root, target, value);
     };
     paint(id, note); // optimistic
+    editedRef.current.add(id);
     serverId(id).then(
       (realId) =>
         updateHighlightNote(realId, note).then(
@@ -379,6 +507,7 @@ export function HighlightLayer({ rootRef, docKey, repoFullName, filePath, sha, i
     if (!root || menu?.mode !== "edit") return;
     const id = canon(menu.id);
     removeHighlightMarks(root, id); // optimistic
+    removedRef.current.add(id);
     notesRef.current.delete(id);
     setMenu(null);
     // A highlight removed while still being created is deleted once the

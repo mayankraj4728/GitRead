@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import {
   Home,
   Library,
+  Highlighter,
   Search,
   Maximize2,
   Sun,
@@ -13,6 +14,8 @@ import {
   Monitor,
   Sunrise,
   Sunset,
+  Leaf,
+  Flower2,
   FileText,
   FolderGit2,
   CornerDownLeft,
@@ -20,7 +23,7 @@ import {
 } from "lucide-react";
 import { CommandOverlay } from "./command-overlay";
 import { Highlight } from "./highlight";
-import { useUi } from "@/stores/ui";
+import { useUi, navigateFromOverlay } from "@/stores/ui";
 import { useReaderNav } from "@/stores/reader-nav";
 import { useReaderPrefs } from "@/stores/reader-prefs";
 import { fuzzyRank } from "@/lib/fuzzy";
@@ -77,19 +80,24 @@ export function CommandPalette() {
   }, [open]);
 
   const items = useMemo<Item[]>(() => {
-    const go = (href: string) => () => router.push(href);
+    const go = (href: string) => () => navigateFromOverlay(router, href);
     const cmds: Item[] = [
       { id: "home", group: "Commands", label: "Go to Home", icon: Home, action: go("/dashboard") },
       { id: "library", group: "Commands", label: "Go to Library", icon: Library, action: go("/repos") },
+      { id: "highlights", group: "Commands", label: "Go to Highlights", keywords: "marks notes annotations", icon: Highlighter, action: go("/highlights") },
       { id: "zen", group: "Commands", label: "Toggle Zen mode", keywords: "focus fullscreen", icon: Maximize2, action: toggleZen },
       { id: "theme-light", group: "Commands", label: "Theme: Light", icon: Sun, action: () => setTheme("light") },
       { id: "theme-dark", group: "Commands", label: "Theme: Dark", icon: Moon, action: () => setTheme("dark") },
       { id: "theme-warm-light", group: "Commands", label: "Theme: Warm Light", keywords: "orange cream", icon: Sunrise, action: () => setTheme("warm-light") },
       { id: "theme-warm-dark", group: "Commands", label: "Theme: Warm Dark", keywords: "orange black", icon: Sunset, action: () => setTheme("warm-dark") },
+      { id: "theme-green-light", group: "Commands", label: "Theme: Green Light", keywords: "sage mint forest", icon: Leaf, action: () => setTheme("green-light") },
+      { id: "theme-green-dark", group: "Commands", label: "Theme: Green Dark", keywords: "forest mint night", icon: Leaf, action: () => setTheme("green-dark") },
+      { id: "theme-pink-light", group: "Commands", label: "Theme: Pink Light", keywords: "rose raspberry", icon: Flower2, action: () => setTheme("pink-light") },
+      { id: "theme-pink-dark", group: "Commands", label: "Theme: Pink Dark", keywords: "rose plum night", icon: Flower2, action: () => setTheme("pink-dark") },
       { id: "theme-system", group: "Commands", label: "Theme: System", icon: Monitor, action: () => setTheme("system") },
     ];
     if (repoFullName) {
-      cmds.splice(2, 0, {
+      cmds.splice(3, 0, {
         id: "search",
         group: "Commands",
         label: "Search this repository…",

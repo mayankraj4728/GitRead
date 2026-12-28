@@ -5,7 +5,8 @@ import { persist } from "zustand/middleware";
 import { DEFAULT_VOICE, RATE_MAX, RATE_MIN, type VoiceKey } from "@/lib/speech";
 
 export type ReadingWidth = "narrow" | "normal" | "wide";
-export type ReadingFont = "serif" | "sans";
+/** "legible" = Atkinson Hyperlegible, designed for low vision / dyslexia. */
+export type ReadingFont = "serif" | "sans" | "legible";
 
 interface ReaderPrefsState {
   fontScale: number; // 0.9 – 1.3
@@ -15,6 +16,8 @@ interface ReaderPrefsState {
   voice: VoiceKey; // read-aloud voice
   speechRate: number; // 0.5 – 2.0
   zen: boolean;
+  /** 20-20-20 eye-break reminder after 20 minutes of active reading. */
+  breakReminders: boolean;
   setFontScale: (v: number) => void;
   setLineHeight: (v: number) => void;
   setWidth: (v: ReadingWidth) => void;
@@ -23,6 +26,7 @@ interface ReaderPrefsState {
   setSpeechRate: (v: number) => void;
   toggleZen: () => void;
   setZen: (v: boolean) => void;
+  setBreakReminders: (v: boolean) => void;
   reset: () => void;
 }
 
@@ -33,6 +37,7 @@ const DEFAULTS = {
   font: "serif" as ReadingFont,
   voice: DEFAULT_VOICE,
   speechRate: 1,
+  breakReminders: true,
 };
 
 export const WIDTH_REM: Record<ReadingWidth, number> = {
@@ -54,7 +59,9 @@ export const useReaderPrefs = create<ReaderPrefsState>()(
       setSpeechRate: (v) => set({ speechRate: clamp(v, RATE_MIN, RATE_MAX) }),
       toggleZen: () => set((s) => ({ zen: !s.zen })),
       setZen: (zen) => set({ zen }),
-      reset: () => set({ ...DEFAULTS }),
+      setBreakReminders: (breakReminders) => set({ breakReminders }),
+      // Typography and voice only: a switched-off break reminder stays off.
+      reset: () => set(({ breakReminders }) => ({ ...DEFAULTS, breakReminders })),
     }),
     {
       name: "gitread:reader-prefs",
@@ -66,6 +73,7 @@ export const useReaderPrefs = create<ReaderPrefsState>()(
         font: s.font,
         voice: s.voice,
         speechRate: s.speechRate,
+        breakReminders: s.breakReminders,
       }),
     },
   ),
@@ -73,4 +81,13 @@ export const useReaderPrefs = create<ReaderPrefsState>()(
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+// Keep every open tab in step: persist writes the whole state on each change
+// and never reads other tabs' writes, so a tab still holding old values would
+// overwrite a change made elsewhere (e.g. turning break reminders off).
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === "gitread:reader-prefs") void useReaderPrefs.persist.rehydrate();
+  });
 }

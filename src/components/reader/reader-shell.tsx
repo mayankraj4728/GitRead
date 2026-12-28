@@ -9,6 +9,8 @@ import { FileTree } from "@/components/navigation/file-tree";
 import { useReaderNav, usePrevNext, type NavFile } from "@/stores/reader-nav";
 import { useUi } from "@/stores/ui";
 import { useSwipe } from "@/hooks/use-swipe";
+import { useReadingTime } from "@/hooks/use-reading-time";
+import { EyeBreakReminder } from "./eye-break";
 import { isLessonPath } from "@/lib/lessons";
 import { useCourse, useCompletedSet } from "@/stores/course";
 import { cn } from "@/lib/utils";
@@ -119,6 +121,9 @@ export function ReaderShell({ repo, slug, tree, count, lessonCount, completed, c
   const clearNav = useReaderNav((s) => s.clear);
   const { prev, next } = usePrevNext();
   const seedCourse = useCourse((s) => s.seed);
+  // Active reading time → the dashboard's reading heatmap. Lives here (not in
+  // ReaderView) so it keeps counting across documents of the repo.
+  useReadingTime();
   const doneSet = useCompletedSet(slug, completed);
   const navFiles = useMemo(() => flattenTree(tree), [tree]);
   const lessonPaths = useMemo(
@@ -213,6 +218,7 @@ export function ReaderShell({ repo, slug, tree, count, lessonCount, completed, c
       </AnimatePresence>
 
       <div className="min-w-0">{children}</div>
+      <EyeBreakReminder />
     </div>
   );
 }

@@ -13,6 +13,26 @@ export interface NewHighlight {
   sha: string;
 }
 
+/** The user's highlights for one document, fresh from the server. */
+export async function fetchDocHighlights(
+  repoFullName: string,
+  filePath: string,
+): Promise<HighlightInfo[]> {
+  const q = new URLSearchParams({ repo: repoFullName, path: filePath });
+  const res = await fetch(`/api/highlights?${q}`, { cache: "no-store" });
+  if (!res.ok) throw new Error("Failed to load highlights");
+  const data = (await res.json()) as { highlights: HighlightInfo[] };
+  return data.highlights;
+}
+
+/** Every highlight the user has, newest first (the Highlights page). */
+export async function fetchAllHighlights(): Promise<HighlightInfo[]> {
+  const res = await fetch("/api/highlights?all=1", { cache: "no-store" });
+  if (!res.ok) throw new Error("Failed to load highlights");
+  const data = (await res.json()) as { highlights: HighlightInfo[] };
+  return data.highlights;
+}
+
 export async function createHighlight(input: NewHighlight): Promise<HighlightInfo> {
   const res = await fetch("/api/highlights", {
     method: "POST",

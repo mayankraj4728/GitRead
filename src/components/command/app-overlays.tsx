@@ -46,7 +46,10 @@ export function AppOverlays() {
       // Still on our marker entry → the overlay was closed in-app; pop the
       // marker so the next back works normally. (After a route navigation
       // the marker is no longer current and must NOT be popped.)
-      if (window.history.state?.__gitreadOverlay) window.history.back();
+      // Closed by picking a page → the navigation replaces the marker instead.
+      const { keepMarker } = useUi.getState();
+      if (keepMarker) useUi.setState({ keepMarker: false });
+      else if (window.history.state?.__gitreadOverlay) window.history.back();
     };
   }, [anyOverlayOpen]);
 

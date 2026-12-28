@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Clock, FileText } from "lucide-react";
 import { MarkdownArticle } from "./markdown-article";
 import { ReadingProgressBar } from "./reading-progress-bar";
@@ -15,6 +16,8 @@ import { useApplyReaderPrefs } from "@/hooks/use-apply-reader-prefs";
 import { useRepoSync } from "@/hooks/use-repo-sync";
 import { postProgress } from "@/lib/progress-client";
 import { isLessonPath } from "@/lib/lessons";
+import { FOCUS_PARAM } from "@/lib/highlight-colors";
+import { reportDocOpen } from "@/lib/reading-time";
 import { useReaderNav } from "@/stores/reader-nav";
 import { useSpeech } from "@/stores/speech";
 import type { DocPayload, HighlightInfo } from "@/types";
@@ -35,6 +38,14 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
   const setCurrentPath = useReaderNav((s) => s.setCurrentPath);
   const articleRef = useRef<HTMLDivElement>(null);
   const isLesson = isLessonPath(doc.path);
+  // Opened from the Highlights page: jump to (and flash) this highlight
+  // instead of restoring the saved scroll position. Latched: HighlightLayer
+  // removes ?hl= from the URL at once, and that mustn't cancel the jump.
+  const paramFocus = useSearchParams().get(FOCUS_PARAM);
+  const [focusId, setFocusId] = useState(paramFocus);
+  useEffect(() => {
+    if (paramFocus) setFocusId(paramFocus); // a new ?hl= on this same page
+  }, [paramFocus]);
   useApplyReaderPrefs();
   useRepoSync(doc.repoFullName, doc.sha);
 
@@ -42,7 +53,7 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
     repoFullName: doc.repoFullName,
     filePath: doc.path,
     title: doc.title,
-    restoreTo,
+    restoreTo: focusId ? null : restoreTo,
     activeHeadingId: activeHeading,
     trackCompletion: isLesson,
     initiallyDone: completed,
@@ -57,7 +68,8 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
     return () => stop();
   }, [doc.repoFullName, doc.path, doc.sha]);
 
-  // Record this document in reading history (once per doc).
+  // Record this document in reading history (once per doc), and count the
+  // open toward today's activity on the reading heatmap.
   useEffect(() => {
     postProgress({
       type: "open",
@@ -65,6 +77,7 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
       filePath: doc.path,
       title: doc.title,
     });
+    reportDocOpen(`${doc.repoFullName}:${doc.path}`);
   }, [doc.repoFullName, doc.path, doc.title]);
 
   return (
@@ -102,6 +115,7 @@ export function ReaderView({ doc, restoreTo, completed, bookmarked, highlights }
             filePath={doc.path}
             sha={doc.sha}
             initial={highlights}
+            focusId={focusId}
           />
           {isLesson && (
             <LessonFooter

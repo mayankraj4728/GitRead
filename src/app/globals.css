@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
-/* `warm-dark` is a dark theme too, so every `dark:` utility applies to it. */
-@custom-variant dark (&:is(.dark *, .warm-dark *));
+/* The warm / green / pink dark themes are dark themes too, so every `dark:`
+   utility applies to them. Keep in step with DARK_THEME_CLASSES (lib/themes.ts). */
+@custom-variant dark (&:is(.dark *, .warm-dark *, .green-dark *, .pink-dark *));
 
 /* ── Design tokens ──────────────────────────────────────────────
    Calm, book-like identity. Warm paper light mode, deep ink dark
@@ -128,6 +129,128 @@
   --info: oklch(0.7 0.12 240);
 }
 
+/* ── Green themes ───────────────────────────────────────────────
+   Sage paper + forest-green accent (light), and deep forest + mint accent
+   (dark). Same structure and contrast targets as the warm themes. */
+.green-light {
+  color-scheme: light;
+  --background: #f2f6ef;
+  --foreground: #1f2a22;
+  --heading: #163020;
+  --muted: #e6eee1;
+  --muted-foreground: #5a6a5e;
+  --card: #f8fbf5;
+  --card-foreground: #1f2a22;
+  --popover: #f8fbf5;
+  --popover-foreground: #1f2a22;
+  --border: #d9e4d2;
+  --input: #d0dcc8;
+  --ring: #3a7a51;
+  --accent: #2e6a44;
+  --accent-foreground: #f3faf5;
+  --accent-muted: #d3e8d9;
+  --surface: #eef3ea;
+
+  --code-bg: #eaf0e5;
+  --code-header: #e1e9da;
+  --code-border: #d2ddc9;
+
+  --success: oklch(0.58 0.13 150);
+  --warning: oklch(0.7 0.15 70);
+  --danger: oklch(0.56 0.19 28);
+  --info: oklch(0.58 0.12 240);
+}
+
+.green-dark {
+  color-scheme: dark;
+  --background: #141a16;
+  --foreground: #e4ece6;
+  --heading: #eff6f1;
+  --muted: #1f2822;
+  --muted-foreground: #97a79b;
+  --card: #1a221d;
+  --card-foreground: #e4ece6;
+  --popover: #1c2420;
+  --popover-foreground: #e4ece6;
+  --border: #2b3830;
+  --input: #324037;
+  --ring: #6fb987;
+  --accent: #7cc594;
+  --accent-foreground: #0d1911;
+  --accent-muted: #21402c;
+  --surface: #171e19;
+
+  --code-bg: #1c241f;
+  --code-header: #232d26;
+  --code-border: #334038;
+
+  --success: oklch(0.72 0.13 150);
+  --warning: oklch(0.8 0.14 75);
+  --danger: oklch(0.68 0.17 25);
+  --info: oklch(0.7 0.12 240);
+}
+
+/* ── Pink themes ────────────────────────────────────────────────
+   Rose paper + raspberry accent (light), and plum-charcoal + soft pink
+   accent (dark). */
+.pink-light {
+  color-scheme: light;
+  --background: #fbf3f5;
+  --foreground: #2d2227;
+  --heading: #3a1d2b;
+  --muted: #f4e5ea;
+  --muted-foreground: #77626b;
+  --card: #fdf8fa;
+  --card-foreground: #2d2227;
+  --popover: #fdf8fa;
+  --popover-foreground: #2d2227;
+  --border: #eedae0;
+  --input: #e7ced6;
+  --ring: #b44a72;
+  --accent: #a3375f;
+  --accent-foreground: #fff6f9;
+  --accent-muted: #f6d5e1;
+  --surface: #f9eef1;
+
+  --code-bg: #f6eaee;
+  --code-header: #f0dfe5;
+  --code-border: #e6cfd7;
+
+  --success: oklch(0.58 0.13 150);
+  --warning: oklch(0.7 0.15 70);
+  --danger: oklch(0.56 0.19 28);
+  --info: oklch(0.58 0.12 240);
+}
+
+.pink-dark {
+  color-scheme: dark;
+  --background: #1c1619;
+  --foreground: #f1e8ec;
+  --heading: #f8f0f4;
+  --muted: #2a2126;
+  --muted-foreground: #aa979f;
+  --card: #231c20;
+  --card-foreground: #f1e8ec;
+  --popover: #251d21;
+  --popover-foreground: #f1e8ec;
+  --border: #3a2c33;
+  --input: #403239;
+  --ring: #e889ad;
+  --accent: #f08db3;
+  --accent-foreground: #200e17;
+  --accent-muted: #4b2437;
+  --surface: #201a1d;
+
+  --code-bg: #251e22;
+  --code-header: #2e252a;
+  --code-border: #40343a;
+
+  --success: oklch(0.72 0.13 150);
+  --warning: oklch(0.8 0.14 75);
+  --danger: oklch(0.68 0.17 25);
+  --info: oklch(0.7 0.12 240);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -156,6 +279,7 @@
 
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-reading-serif), ui-serif, Georgia, serif;
+  --font-legible: var(--font-legible-src), ui-sans-serif, system-ui, sans-serif;
   /* System monospace first (matches GitHub) — its box-drawing/pipe glyphs tile
      into continuous lines for ASCII diagrams. JetBrains Mono left them gappy. */
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
@@ -248,10 +372,21 @@
      shadow the reader's Narrow/Normal/Wide choice inherited from <html>. */
   max-width: calc(var(--measure, 46rem) + 8rem);
   font-family: var(--reading-font, var(--font-serif));
+  /* Extra spacing only with the "Legible" font (set by useApplyReaderPrefs). */
+  letter-spacing: var(--reading-letter-spacing, normal);
+  word-spacing: var(--reading-word-spacing, normal);
   font-size: calc(1.075rem * var(--reading-scale, 1));
   line-height: var(--reading-line-height, 1.8);
   color: var(--color-foreground);
   animation: fade-in 0.4s ease both;
+}
+
+/* The Legible font's extra letter/word spacing is for prose only: code must
+   stay exactly monospaced (box-drawing glyphs only tile at normal spacing)
+   and KaTeX sets its own. */
+.prose-reader :where(pre, code, kbd, samp, .katex) {
+  letter-spacing: normal;
+  word-spacing: normal;
 }
 
 .prose-reader > *:first-child {
@@ -274,7 +409,7 @@
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.25;
-  /* --heading is only set by warm themes; others fall back to foreground. */
+  /* --heading is only set by the warm / green / pink themes; others fall back to foreground. */
   color: var(--heading, var(--color-foreground));
   scroll-margin-top: 6rem;
 }
@@ -541,7 +676,9 @@
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .dark .code-block,
-.warm-dark .code-block {
+.warm-dark .code-block,
+.green-dark .code-block,
+.pink-dark .code-block {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .code-block-header {
@@ -628,7 +765,9 @@
   color: var(--shiki-light);
 }
 .dark .shiki span,
-.warm-dark .shiki span {
+.warm-dark .shiki span,
+.green-dark .shiki span,
+.pink-dark .shiki span {
   color: var(--shiki-dark);
 }
 /* Line numbers (enhanced blocks) */
@@ -744,6 +883,10 @@
 body.zen .zen-hide {
   display: none !important;
 }
+/* No topbar in zen: the navigation cover (NavPending) starts at the top. */
+body.zen .nav-cover {
+  top: 0;
+}
 /* Collapse the reader grid so the article uses the full width. */
 body.zen .reader-shell {
   display: block !important;
@@ -758,17 +901,21 @@ body.zen .reader-main {
   max-width: 54rem;
   padding-top: 3.5rem;
 }
-/* Desktop zen: use the extra room. The column grows by 16rem + 8rem on top
-   of the reader's width setting, with a margin that scales with the screen
-   on both sides — and everything (prose, lists, quotes, tables, code) spans
-   the same width, so the right edge lines up instead of prose stopping short
-   of the tables. Phones and tablets (< 1024px) keep the layout above. */
+/* Desktop zen: a generous page margin like GitHub's profile page — at least
+   14% of the screen stays empty on EACH side (a 1288px window gets ~180px
+   margins around a ~925px column), scaling with the screen. The column is
+   capped by the reader's width setting + 24rem, so big monitors get wider
+   margins rather than overly long lines. Everything (prose, lists, quotes,
+   tables, code) spans the same width, so the right edge lines up instead of
+   prose stopping short of the tables. Phones and tablets (< 1024px) keep the
+   layout above. */
 @media (min-width: 1024px) {
   body.zen .reader-main {
-    --zen-gutter: clamp(2.5rem, 6vw, 7rem);
+    --zen-side: max(2.5rem, 14vw);
     --zen-measure: calc(var(--measure, 46rem) + 16rem);
-    max-width: calc(var(--zen-measure) + 8rem + 2 * var(--zen-gutter));
-    padding-inline: var(--zen-gutter);
+    width: 100%;
+    max-width: min(calc(100vw - 2 * var(--zen-side)), calc(var(--zen-measure) + 8rem));
+    padding-inline: 0;
   }
   body.zen .prose-reader {
     max-width: none;
@@ -820,12 +967,26 @@ body.zen .reader-main {
   background: color-mix(in oklch, var(--hl) 52%, transparent);
 }
 .dark .prose-reader mark.reader-highlight,
-.warm-dark .prose-reader mark.reader-highlight {
+.warm-dark .prose-reader mark.reader-highlight,
+.green-dark .prose-reader mark.reader-highlight,
+.pink-dark .prose-reader mark.reader-highlight {
   background: color-mix(in oklch, var(--hl) 30%, transparent);
 }
 .dark .prose-reader mark.reader-highlight:hover,
-.warm-dark .prose-reader mark.reader-highlight:hover {
+.warm-dark .prose-reader mark.reader-highlight:hover,
+.green-dark .prose-reader mark.reader-highlight:hover,
+.pink-dark .prose-reader mark.reader-highlight:hover {
   background: color-mix(in oklch, var(--hl) 42%, transparent);
+}
+/* The tinted light themes' pages are already colored, which takes a little
+   off every highlight (pink on Pink Light most). 42% brings each color back
+   to the classic Light theme's visibility (checked: OKLab ΔE ≥ 10 for all 5
+   colors × 8 themes; text on a highlight stays ≥ 10:1). */
+:is(.warm-light, .green-light, .pink-light) .prose-reader mark.reader-highlight {
+  background: color-mix(in oklch, var(--hl) 42%, transparent);
+}
+:is(.warm-light, .green-light, .pink-light) .prose-reader mark.reader-highlight:hover {
+  background: color-mix(in oklch, var(--hl) 56%, transparent);
 }
 .prose-reader mark.reader-highlight[data-color="yellow"] { --hl: oklch(0.86 0.17 95); }
 .prose-reader mark.reader-highlight[data-color="green"]  { --hl: oklch(0.8 0.16 150); }
@@ -840,6 +1001,19 @@ body.zen .reader-main {
   /* srgb + transparent keeps the outline the highlight's own hue (an oklch
      mix with the border color drifted yellow toward teal). */
   border-color: color-mix(in srgb, var(--hl) 65%, transparent);
+}
+
+/* Flash when opened from the Highlights page (see HighlightLayer): blink
+   3 times. Only the midpoint is keyed, so each blink starts and ends at the
+   mark's own tint in every theme. */
+@keyframes hl-flash {
+  50% {
+    background: color-mix(in oklch, var(--hl) 80%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--hl) 55%, transparent);
+  }
+}
+.prose-reader mark.reader-highlight.hl-flash {
+  animation: hl-flash 0.6s ease-in-out 3;
 }
 
 /* A highlight with a note: dotted underline (no layout shift); the note
