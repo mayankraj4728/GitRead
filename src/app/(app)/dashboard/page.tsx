@@ -9,6 +9,8 @@ import {
   RecentReposSection,
   RecentlyReadSection,
   BookmarksSection,
+  ReadingActivitySection,
+  ReadingActivitySkeleton,
   RepoGridSkeleton,
   DocListSkeleton,
 } from "@/components/dashboard/sections";
@@ -74,6 +76,11 @@ export default async function DashboardPage() {
           <BookmarksSection />
         </Suspense>
       </div>
+
+      {/* Reading-time heatmap + streak (DB-only, quick). */}
+      <Suspense fallback={<ReadingActivitySkeleton />}>
+        <ReadingActivitySection />
+      </Suspense>
     </main>
   );
 }

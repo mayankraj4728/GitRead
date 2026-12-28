@@ -29,6 +29,7 @@ model User {
   favorites    Favorite[]
   highlights   Highlight[]
   courseStats  CourseStat[]
+  readingDays  ReadingDay[]
 }
 
 model Account {
@@ -192,4 +193,20 @@ model Highlight {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, repoFullName, filePath])
+}
+
+/// Seconds spent actively reading on one calendar day — powers the
+/// dashboard's reading heatmap and streak. `day` is the reader's LOCAL date
+/// ("YYYY-MM-DD", sent by the browser), so a day means the user's own day
+/// whatever the server's time zone.
+model ReadingDay {
+  id        String   @id @default(cuid())
+  userId    String
+  day       String
+  seconds   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
 }

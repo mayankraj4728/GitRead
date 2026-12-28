@@ -4,6 +4,7 @@ import { getMyRepos } from "@/lib/reader";
 import { getContinueReading, getRecentlyRead } from "@/app/actions/progress";
 import { getFavoriteRepoNames, getBookmarks } from "@/lib/collections";
 import { getCourseProgress } from "@/lib/course";
+import { getReadingActivity } from "@/lib/reading-activity";
 import { UnauthenticatedError, isAuthRevoked } from "@/lib/github/client";
 import { purgeStaleSession } from "@/lib/purge-stale-session";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +13,7 @@ import { ContinueReading } from "@/components/dashboard/continue-reading";
 import { RecentDocs } from "@/components/dashboard/recent-docs";
 import { RepoCard } from "@/components/repos/repo-card";
 import { CourseProgressGrid } from "@/components/dashboard/course-progress";
+import { ReadingHeatmap, HeatmapSkeleton } from "@/components/dashboard/reading-heatmap";
 
 /**
  * Each dashboard section awaits its own data so it can be wrapped in its own
@@ -124,6 +126,25 @@ export async function BookmarksSection() {
     <section className="mb-4 min-w-0">
       <SectionHeading title="Bookmarks" />
       <RecentDocs docs={bookmarkDocs} />
+    </section>
+  );
+}
+
+// ── Reading activity heatmap (bottom of the page) ─────────────────
+export async function ReadingActivitySection() {
+  const activity = await getReadingActivity();
+  return (
+    <section className="mt-12">
+      <ReadingHeatmap days={activity.days} highlightTimes={activity.highlightTimes} />
+    </section>
+  );
+}
+
+/** Same footprint as the heatmap, so the page doesn't jump when it streams in. */
+export function ReadingActivitySkeleton() {
+  return (
+    <section className="mt-12">
+      <HeatmapSkeleton />
     </section>
   );
 }
