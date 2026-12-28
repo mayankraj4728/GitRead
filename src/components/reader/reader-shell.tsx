@@ -10,6 +10,7 @@ import { useReaderNav, usePrevNext, type NavFile } from "@/stores/reader-nav";
 import { useUi } from "@/stores/ui";
 import { useSwipe } from "@/hooks/use-swipe";
 import { useReadingTime } from "@/hooks/use-reading-time";
+import { EyeBreakReminder } from "./eye-break";
 import { isLessonPath } from "@/lib/lessons";
 import { useCourse, useCompletedSet } from "@/stores/course";
 import { cn } from "@/lib/utils";
@@ -217,6 +218,7 @@ export function ReaderShell({ repo, slug, tree, count, lessonCount, completed, c
       </AnimatePresence>
 
       <div className="min-w-0">{children}</div>
+      <EyeBreakReminder />
     </div>
   );
 }

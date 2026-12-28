@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Source_Serif_4, JetBrains_Mono } from "next/font/google";
+import { Inter, Source_Serif_4, JetBrains_Mono, Atkinson_Hyperlegible } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 import "katex/dist/katex.min.css";
@@ -12,6 +12,16 @@ const serif = Source_Serif_4({
 });
 // NOTE: use a distinct `-src` variable name so it never collides with the
 // Tailwind `--font-mono` theme token below (a self-reference would break it).
+// Reading font option "Legible" — designed for low vision / dyslexia. Not
+// preloaded: the browser only downloads it once a page actually uses it.
+const legible = Atkinson_Hyperlegible({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-legible-src",
+  display: "swap",
+  preload: false,
+});
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono-src", display: "swap" });
 
 export const metadata: Metadata = {
@@ -33,7 +43,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${serif.variable} ${legible.variable} ${mono.variable}`}>
       <body className="min-h-screen antialiased">
         <Providers>{children}</Providers>
       </body>

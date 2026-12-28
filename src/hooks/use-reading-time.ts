@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useSpeech } from "@/stores/speech";
+import { useEyeBreak } from "@/stores/eye-break";
 import { dayKey, MAX_REPORT_SECONDS } from "@/lib/reading-time";
 
 /** Sampling step: each tick in which the reader is active adds this much. */
@@ -52,6 +53,8 @@ export function useReadingTime(): void {
       if (!speaking && Date.now() - lastInput > IDLE_MS) return;
       const day = dayKey(new Date());
       pending.set(day, (pending.get(day) ?? 0) + TICK_MS / 1000);
+      // Same notion of "actively reading" drives the 20-20-20 eye-break reminder.
+      useEyeBreak.getState().addActive(TICK_MS / 1000);
     }, TICK_MS);
 
     const flush = () => {

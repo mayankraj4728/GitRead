@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { useReaderPrefs, WIDTH_REM } from "@/stores/reader-prefs";
+import { useReaderPrefs, WIDTH_REM, type ReadingFont } from "@/stores/reader-prefs";
+
+const FONT_STACK: Record<ReadingFont, string> = {
+  serif: "var(--font-serif)",
+  sans: "var(--font-sans)",
+  legible: "var(--font-legible)",
+};
 
 /**
  * Applies reading preferences to the document (CSS vars consumed by
@@ -16,7 +22,12 @@ export function useApplyReaderPrefs(): void {
     root.setProperty("--reading-scale", String(fontScale));
     root.setProperty("--reading-line-height", String(lineHeight));
     root.setProperty("--measure", `${WIDTH_REM[width]}rem`);
-    root.setProperty("--reading-font", font === "sans" ? "var(--font-sans)" : "var(--font-serif)");
+    root.setProperty("--reading-font", FONT_STACK[font] ?? FONT_STACK.serif);
+    // Atkinson Hyperlegible reads best with a little more room between
+    // letters and words; the other fonts keep their own spacing.
+    const legible = font === "legible";
+    root.setProperty("--reading-letter-spacing", legible ? "0.02em" : "normal");
+    root.setProperty("--reading-word-spacing", legible ? "0.08em" : "normal");
   }, [fontScale, lineHeight, width, font]);
 
   useEffect(() => {

@@ -279,6 +279,7 @@
 
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-reading-serif), ui-serif, Georgia, serif;
+  --font-legible: var(--font-legible-src), ui-sans-serif, system-ui, sans-serif;
   /* System monospace first (matches GitHub) — its box-drawing/pipe glyphs tile
      into continuous lines for ASCII diagrams. JetBrains Mono left them gappy. */
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
@@ -371,10 +372,21 @@
      shadow the reader's Narrow/Normal/Wide choice inherited from <html>. */
   max-width: calc(var(--measure, 46rem) + 8rem);
   font-family: var(--reading-font, var(--font-serif));
+  /* Extra spacing only with the "Legible" font (set by useApplyReaderPrefs). */
+  letter-spacing: var(--reading-letter-spacing, normal);
+  word-spacing: var(--reading-word-spacing, normal);
   font-size: calc(1.075rem * var(--reading-scale, 1));
   line-height: var(--reading-line-height, 1.8);
   color: var(--color-foreground);
   animation: fade-in 0.4s ease both;
+}
+
+/* The Legible font's extra letter/word spacing is for prose only: code must
+   stay exactly monospaced (box-drawing glyphs only tile at normal spacing)
+   and KaTeX sets its own. */
+.prose-reader :where(pre, code, kbd, samp, .katex) {
+  letter-spacing: normal;
+  word-spacing: normal;
 }
 
 .prose-reader > *:first-child {
