@@ -1,14 +1,27 @@
-import { BookOpen, Code2, FileText, Sparkles, GitBranch, Search } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  Code2,
+  Eye,
+  FileText,
+  GitBranch,
+  Highlighter,
+  Palette,
+  Sparkles,
+} from "lucide-react";
 import { GitHubButton } from "./github-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const FEATURES = [
-  { icon: FileText, title: "Book-like reading", body: "Your Markdown, rendered with editorial typography and calm spacing." },
+  { icon: FileText, title: "Book-like reading", body: "Your Markdown and notebooks, rendered with editorial typography and calm spacing." },
   { icon: Code2, title: "Gorgeous code", body: "Syntax highlighting, copy, line numbers, filenames — every block polished." },
   { icon: GitBranch, title: "Diagrams & math", body: "Mermaid diagrams and KaTeX equations render automatically." },
-  { icon: Search, title: "Effortless nav", body: "A living file tree and on-this-page contents keep you oriented." },
+  { icon: Highlighter, title: "Highlights & notes", body: "Highlight in five colors, add notes, and find them all in one place — by file, color or text.", isNew: true },
+  { icon: CalendarDays, title: "Reading heatmap", body: "A GitHub-style map of your reading days, with streaks to keep you going.", isNew: true },
+  { icon: Palette, title: "Eight calm themes", body: "Light, Dark, Warm, Green and Pink — each tuned for comfortable contrast.", isNew: true },
+  { icon: Eye, title: "Easy on the eyes", body: "20-20-20 break reminders and a Legible font designed for low vision and dyslexia.", isNew: true },
+  { icon: BookOpen, title: "Made for focus", body: "Zen mode, read aloud, course progress, and a living file tree to keep you oriented." },
   { icon: Sparkles, title: "Always in sync", body: "Push to GitHub and your library updates — no rebuilds, smart caching." },
-  { icon: BookOpen, title: "Made for focus", body: "Themes, reading progress, and a distraction-free layout." },
 ];
 
 export function Landing() {
@@ -58,14 +71,21 @@ export function Landing() {
 
       <section id="features" className="mx-auto max-w-6xl px-6 pb-28">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, title, body }) => (
+          {FEATURES.map(({ icon: Icon, title, body, isNew }) => (
             <div
               key={title}
               className="group rounded-xl border border-border bg-card p-6 transition-colors hover:border-accent/40"
             >
-              <span className="grid size-10 place-items-center rounded-lg bg-accent-muted text-accent">
-                <Icon className="size-5" />
-              </span>
+              <div className="flex items-start justify-between">
+                <span className="grid size-10 place-items-center rounded-lg bg-accent-muted text-accent">
+                  <Icon className="size-5" />
+                </span>
+                {isNew && (
+                  <span className="rounded-full border border-accent/30 bg-accent-muted px-2 py-0.5 text-[11px] font-medium text-accent">
+                    New
+                  </span>
+                )}
+              </div>
               <h3 className="mt-4 font-semibold">{title}</h3>
               <p className="mt-1.5 text-sm text-muted-foreground">{body}</p>
             </div>

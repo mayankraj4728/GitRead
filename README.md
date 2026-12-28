@@ -5,7 +5,8 @@
 ### Read your GitHub repositories like a beautiful book.
 
 Turn notes, docs, courses and Jupyter notebooks on GitHub into a calm,
-distraction-free reading experience, with highlights, notes and course progress.
+distraction-free reading experience, with highlights, notes, course progress
+and a reading heatmap to keep you going.
 
 <br />
 
@@ -30,9 +31,22 @@ distraction-free reading experience, with highlights, notes and course progress.
 
 </div>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/landing-dark.png" />
+    <img src="docs/screenshots/landing-light.png" alt="GitRead home page: Read your GitHub notes like a beautiful book" width="900" />
+  </picture>
+</p>
+
 <!--
-  📸 Add a screenshot or GIF here — it's the first thing visitors look at:
-  ![GitRead reader](docs/screenshot.png)
+  📸 More screenshots: save captures of the signed-in app under docs/screenshots/
+  with these names, then uncomment the block below.
+
+<p align="center">
+  <img src="docs/screenshots/highlights.png" alt="Highlights page" width="900" />
+  <img src="docs/screenshots/heatmap.png" alt="Reading heatmap on the dashboard" width="900" />
+  <img src="docs/screenshots/reader-zen.png" alt="Reader in Zen mode" width="900" />
+</p>
 -->
 
 ---
@@ -77,13 +91,32 @@ Push to GitHub and GitRead shows the latest version automatically. No rebuilds, 
 - **Rich Markdown**: GitHub-flavored tables, task lists, footnotes, `> [!NOTE]` alerts, `:::` admonitions and zoomable images
 - **Jupyter notebooks**: `.ipynb` files render as documents, with code cells, outputs, plots and pandas tables
 - **PDFs** inline, and every other file shown as a syntax-highlighted document
-- **5 themes**: Light, Dark, Warm Light, Warm Dark and System
-- **Zen mode** (`z`): hides everything but the text and widens the page on large screens
+- **8 themes + System**: Light, Dark, Warm, Green and Pink (each in light and dark), all tuned for
+  comfortable contrast, and picked from a menu with color swatches
+- **Zen mode** (`z`): hides everything but the text, with generous side margins like a GitHub profile page
 
 ### 🖍️ Highlights & notes
 - Highlight any text in **5 colors**, saved to your account and restored on every device
 - Add a **note** to any highlight. Noted passages get a subtle underline, and the note shows on hover
 - Copy a highlight, or have it **read aloud**
+- A **Highlights page** collects every highlight across your repos:
+  - a file tree of highlighted documents: click a file to see only its highlights
+  - filter by **color**, and **search** highlight text, notes and file names
+  - click a highlight to **change its color** or **go to it**: the document opens, scrolls to it and blinks it
+  - an overview (totals, this week, colors, most-highlighted files) and recent activity by day
+
+### 📅 Reading heatmap & streaks
+- A **GitHub-style heatmap** at the bottom of Home: one square per day, shaded in your theme's accent color
+- Shading counts **active reading time** (tab visible and in use, or read-aloud playing) and reading activity
+  (files opened, highlights, lessons completed), so your history from before time tracking shows too
+- **Current and longest streak**, time read, highlights and lessons completed
+- Fills the width: up to a full year on large screens, the latest months on phones
+
+### 👀 Easy on the eyes
+- **20-20-20 break reminders**: after 20 minutes of reading, a gentle card suggests looking 20 feet away for
+  20 seconds, with a built-in countdown, *Later*, or *Turn off* (also a switch in Reading settings)
+- A **Legible** reading font, [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), designed for
+  low vision and dyslexia, with slightly wider letter and word spacing
 
 ### 🎓 Course progress
 - Lessons (Markdown and notebooks) are **marked done automatically** when you reach the end
@@ -98,6 +131,7 @@ Listen to a whole document, just a selection, or from any point to the end, usin
 - **In-repo search** across titles, headings and content, with highlighted snippets
 - Live **on-this-page** contents, breadcrumbs, previous/next document, and a virtualized file tree for huge repos
 - **Continue reading**, recently read, bookmarks and favorites on your dashboard
+- **Instant navigation**: the next page's layout appears the moment you click, while its content loads
 - Built for phones too: bottom navigation, swipe gestures, and a slide-out file tree
 
 ### ⌨️ Keyboard shortcuts
@@ -106,7 +140,7 @@ Listen to a whole document, just a selection, or from any point to the end, usin
 | :---: | --- | --- | :---: | --- |
 | <kbd>⌘</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> | Command palette | | <kbd>b</kbd> | Bookmark this document |
 | <kbd>/</kbd> | Search this repository | | <kbd>[</kbd> / <kbd>]</kbd> | Previous / next document |
-| <kbd>t</kbd> | Cycle theme | | <kbd>?</kbd> | Show all shortcuts |
+| <kbd>t</kbd> | Cycle through the themes | | <kbd>?</kbd> | Show all shortcuts |
 | <kbd>z</kbd> | Toggle Zen mode | | <kbd>Esc</kbd> | Close overlays |
 
 ---
@@ -122,14 +156,15 @@ flowchart LR
     N --> P[Markdown & notebook pipeline<br/>unified · Shiki · KaTeX · sanitizer]
     N --> D[(PostgreSQL<br/>via Prisma)]
     A --> D
-    D -.->|progress, highlights, notes,<br/>bookmarks, sessions| N
+    D -.->|progress, highlights, notes,<br/>bookmarks, reading time, sessions| N
 ```
 
 1. **Sign in** with GitHub (Auth.js). Your session and GitHub token live in PostgreSQL, and the token never reaches the browser.
 2. **Open a repo.** The server resolves the latest commit and fetches the file tree and documents from GitHub.
 3. **Everything is cached by commit SHA** in Redis, so repeat visits are instant. A `git push` produces a new SHA, which means fresh content with no invalidation logic.
 4. **Documents are rendered on the server**: Markdown → unified/remark/rehype → **HTML sanitizing** → Shiki, KaTeX and Mermaid → streamed to the browser.
-5. **Your reading data** (progress, highlights, notes, bookmarks) is saved through small API routes into PostgreSQL.
+5. **Your reading data** (progress, highlights, notes, bookmarks, reading time) is saved through small API routes
+   into PostgreSQL. Reading time is stored per day in *your* time zone, so the heatmap's days are your days.
 
 ---
 
@@ -221,23 +256,26 @@ npm run dev                 # → http://localhost:3000
 src/
 ├── app/
 │   ├── (app)/                   signed-in area
-│   │   ├── dashboard/             home: continue reading, courses, favorites, bookmarks
+│   │   ├── dashboard/             home: continue reading, courses, favorites, bookmarks, reading heatmap
 │   │   ├── repos/                 your library + "open any GitHub URL"
+│   │   ├── highlights/            every highlight: file tree, color filter, search, stats
 │   │   └── read/[owner]/[repo]/   the reader (file tree · document · table of contents)
-│   ├── api/                     auth, progress, highlights, bookmarks, favorites, search, raw files
+│   ├── api/                     auth, progress, highlights, reading time & activity, bookmarks, favorites, search, raw files
 │   └── actions/                 server actions
 ├── components/
-│   ├── reader/                  article, highlights & notes, lesson footer, toolbar, read aloud
+│   ├── reader/                  article, highlights & notes, lesson footer, toolbar, read aloud, break reminders
+│   ├── highlights/              the Highlights page
 │   ├── navigation/              file tree (+ virtualized), table of contents
 │   ├── command/                 ⌘K palette, search, shortcuts
-│   └── dashboard/ · repos/ · layout/ · theme/ · ui/
+│   └── dashboard/ · repos/ · layout/ · theme/ · ui/      (dashboard/ has the reading heatmap)
 ├── lib/
 │   ├── github/                  Octokit client + repo / tree / content services
 │   ├── markdown/                unified pipeline, plugins, HTML sanitizer
 │   ├── notebook.ts              Jupyter notebook renderer
 │   ├── reader.ts                loads repos & documents (cached, access-checked)
 │   ├── cache.ts · redis.ts      SHA-keyed cache over Upstash or ioredis
-│   └── course.ts · lessons.ts   course progress
+│   ├── course.ts · lessons.ts   course progress
+│   └── reading-time.ts · reading-activity.ts   reading time, streaks, heatmap data
 ├── hooks/ · stores/ · types/
 prisma/                          schema + migrations
 ```
@@ -264,7 +302,8 @@ prisma/                          schema + migrations
 - [x] Read any public repo, PDF viewer, mobile gestures, virtualized tree
 - [x] Persistent multi-color highlights and read aloud
 - [x] Notes on highlights, course progress, Jupyter notebooks, HTML sanitizing
-- [ ] "My highlights" page with Markdown export
+- [x] Highlights page, reading heatmap & streaks, 8 themes, break reminders, Legible font
+- [ ] Markdown export of highlights
 - [ ] What changed since you last read
 - [ ] Offline reading (PWA)
 
