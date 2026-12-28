@@ -15,6 +15,7 @@ import {
   Highlighter,
   Palette,
   StickyNote,
+  X,
 } from "lucide-react";
 import { useClickOutside } from "@/hooks/use-click-outside";
 import { fetchAllHighlights, recolorHighlight } from "@/lib/highlights-client";
@@ -93,11 +94,16 @@ function buildTree(items: HighlightInfo[]): HNode[] {
   return sortTree([...repos.values()]);
 }
 
+/** Identity of a highlight's document across repos: "<repo>:<path>". */
+function fileKey(h: HighlightInfo): string {
+  return `${h.repoFullName}:${h.filePath}`;
+}
+
 /** One section per file, in order of each file's newest highlight. */
 function groupByFile(items: HighlightInfo[]) {
   const groups = new Map<string, { repo: string; path: string; items: HighlightInfo[] }>();
   for (const h of items) {
-    const key = `${h.repoFullName}:${h.filePath}`;
+    const key = fileKey(h);
     let g = groups.get(key);
     if (!g) {
       g = { repo: h.repoFullName, path: h.filePath, items: [] };
@@ -131,6 +137,8 @@ export function HighlightsBrowser({ initial }: Props) {
   const [color, setColor] = useState<HighlightColor | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [treeOpen, setTreeOpen] = useState(false); // mobile only
+  /** File picked in the tree ("<repo>:<path>") — the list shows only its highlights. */
+  const [selected, setSelected] = useState<string | null>(null);
   // Bumped by every recolor, so a slower background sync can't undo one.
   const editsRef = useRef(0);
 
@@ -156,20 +164,44 @@ export function HighlightsBrowser({ initial }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The file filter narrows everything on the right (chip counts too); the
+  // tree follows only the color filter, so every other file stays pickable.
+  // A selection whose highlights are all gone (removed elsewhere, then
+  // re-synced) falls back to every file instead of an empty list.
+  const selectedFile = useMemo(() => {
+    if (!selected) return null;
+    const h = items.find((x) => fileKey(x) === selected);
+    return h ? { key: selected, repo: h.repoFullName, path: h.filePath } : null;
+  }, [items, selected]);
+  const scoped = useMemo(
+    () => (selectedFile ? items.filter((h) => fileKey(h) === selectedFile.key) : items),
+    [items, selectedFile],
+  );
   const counts = useMemo(() => {
     const c = Object.fromEntries(HIGHLIGHT_COLORS.map((k) => [k, 0])) as Record<HighlightColor, number>;
-    for (const h of items) if (h.color in c) c[h.color]++;
+    for (const h of scoped) if (h.color in c) c[h.color]++;
     return c;
-  }, [items]);
+  }, [scoped]);
 
   const visible = useMemo(
-    () => (color ? items.filter((h) => h.color === color) : items),
+    () => (color ? scoped.filter((h) => h.color === color) : scoped),
+    [scoped, color],
+  );
+  const tree = useMemo(
+    () => buildTree(color ? items.filter((h) => h.color === color) : items),
     [items, color],
   );
-  const tree = useMemo(() => buildTree(visible), [visible]);
   const groups = useMemo(() => groupByFile(visible), [visible]);
+
+  /** Pick a file in the tree (again to clear); the list jumps back to its top. */
+  const selectFile = useCallback((key: string) => {
+    setSelected((cur) => (cur === key ? null : key));
+    setMenuId(null);
+    setTreeOpen(false);
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
   const fileCount = useMemo(
-    () => new Set(items.map((h) => `${h.repoFullName}:${h.filePath}`)).size,
+    () => new Set(items.map(fileKey)).size,
     [items],
   );
 
@@ -213,12 +245,12 @@ export function HighlightsBrowser({ initial }: Props) {
             </p>
           </div>
           <div className="flex-1 overflow-y-auto px-2 py-3">
-            <HighlightTree tree={tree} />
+            <HighlightTree tree={tree} selected={selectedFile?.key ?? null} onSelect={selectFile} />
           </div>
         </div>
       </aside>
 
-      <main className="mx-auto w-full max-w-3xl min-w-0 px-5 py-8 sm:px-8">
+      <main className="w-full max-w-4xl min-w-0 px-5 py-8 sm:px-8 lg:px-10">
         <header className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight">Highlights</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -234,9 +266,32 @@ export function HighlightsBrowser({ initial }: Props) {
           <EmptyState />
         ) : (
           <>
+            {selectedFile && (
+              <div className="mb-4 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-muted px-3 py-2 text-sm">
+                <FileText className="size-4 shrink-0 text-accent" />
+                <span className="min-w-0 truncate">
+                  <span className="font-medium text-accent">{displayName(selectedFile.path)}</span>
+                  <span className="text-muted-foreground"> · {splitRepo(selectedFile.repo).name}</span>
+                </span>
+                <Link
+                  href={docHref(selectedFile.repo, selectedFile.path)}
+                  className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
+                >
+                  Open file <ArrowUpRight className="size-3.5" />
+                </Link>
+                <button
+                  onClick={() => setSelected(null)}
+                  aria-label="Show highlights from all files"
+                  title="Show all files"
+                  className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            )}
             <div className="mb-8 flex flex-wrap items-center gap-2">
               <div role="group" aria-label="Filter by color" className="flex flex-wrap items-center gap-2">
-                <FilterChip active={color === null} onClick={() => setColor(null)} count={items.length}>
+                <FilterChip active={color === null} onClick={() => setColor(null)} count={scoped.length}>
                   All
                 </FilterChip>
                 {HIGHLIGHT_COLORS.map((c) => (
@@ -276,7 +331,7 @@ export function HighlightsBrowser({ initial }: Props) {
                   className="mb-8 overflow-hidden lg:hidden"
                 >
                   <div className="rounded-xl border border-border bg-card px-2 py-3">
-                    <HighlightTree tree={tree} />
+                    <HighlightTree tree={tree} selected={selectedFile?.key ?? null} onSelect={selectFile} />
                   </div>
                 </motion.div>
               )}
@@ -284,7 +339,7 @@ export function HighlightsBrowser({ initial }: Props) {
 
             {groups.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-                No {color} highlights.
+                No {color} highlights{selectedFile ? " in this file" : ""}.
               </p>
             ) : (
               <div className="space-y-10">
@@ -319,7 +374,15 @@ export function HighlightsBrowser({ initial }: Props) {
 
 const INDENT = 12;
 
-function HighlightTree({ tree }: { tree: HNode[] }) {
+function HighlightTree({
+  tree,
+  selected,
+  onSelect,
+}: {
+  tree: HNode[];
+  selected: string | null;
+  onSelect: (key: string) => void;
+}) {
   // Everything starts expanded — highlight trees are small and the point is
   // to see every highlighted file at a glance.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -338,7 +401,15 @@ function HighlightTree({ tree }: { tree: HNode[] }) {
   return (
     <nav aria-label="Highlighted files" className="space-y-0.5 text-sm">
       {tree.map((node) => (
-        <TreeRow key={node.key} node={node} depth={0} collapsed={collapsed} onToggle={toggle} />
+        <TreeRow
+          key={node.key}
+          node={node}
+          depth={0}
+          collapsed={collapsed}
+          onToggle={toggle}
+          selected={selected}
+          onSelect={onSelect}
+        />
       ))}
     </nav>
   );
@@ -357,26 +428,39 @@ function TreeRow({
   depth,
   collapsed,
   onToggle,
+  selected,
+  onSelect,
 }: {
   node: HNode;
   depth: number;
   collapsed: ReadonlySet<string>;
   onToggle: (key: string) => void;
+  selected: string | null;
+  onSelect: (key: string) => void;
 }) {
   const pad = { paddingLeft: `${depth * INDENT + 8}px` };
 
+  // Files filter the list (they don't open the document — the list's
+  // headings and "Open file" do that). Same look as the reader's tree rows.
   if (node.kind === "file") {
+    const active = node.key === selected;
     return (
-      <Link
-        href={docHref(node.repo, node.path)}
+      <button
+        onClick={() => onSelect(node.key)}
         style={pad}
         title={node.path}
-        className="flex items-center gap-2 rounded-md py-1.5 pr-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        aria-pressed={active}
+        className={cn(
+          "flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left transition-colors",
+          active
+            ? "bg-accent-muted font-medium text-accent"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
       >
         <FileText className="size-4 shrink-0 opacity-70" />
         <span className="truncate">{displayName(node.path)}</span>
         <CountBadge n={node.count} />
-      </Link>
+      </button>
     );
   }
 
@@ -424,6 +508,8 @@ function TreeRow({
                 depth={depth + 1}
                 collapsed={collapsed}
                 onToggle={onToggle}
+                selected={selected}
+                onSelect={onSelect}
               />
             ))}
           </motion.div>
