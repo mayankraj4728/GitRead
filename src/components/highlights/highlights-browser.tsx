@@ -14,16 +14,26 @@ import {
   FolderTree,
   Highlighter,
   Palette,
+  Search,
   StickyNote,
   X,
 } from "lucide-react";
 import { useClickOutside } from "@/hooks/use-click-outside";
-import { fetchAllHighlights, recolorHighlight } from "@/lib/highlights-client";
+import {
+  fetchAllHighlights,
+  recolorHighlight,
+  updateHighlightNote,
+} from "@/lib/highlights-client";
 import { SWATCH, docHref } from "@/lib/highlight-colors";
 import { isLessonPath } from "@/lib/lessons";
 import { cn, fileToTitle, timeAgo } from "@/lib/utils";
 import { toast } from "@/stores/toast";
-import { HIGHLIGHT_COLORS, type HighlightColor, type HighlightInfo } from "@/types";
+import {
+  HIGHLIGHT_COLORS,
+  MAX_NOTE_CHARS,
+  type HighlightColor,
+  type HighlightInfo,
+} from "@/types";
 
 // ── Tree model ───────────────────────────────────────────────────
 
@@ -139,7 +149,11 @@ export function HighlightsBrowser({ initial }: Props) {
   const [treeOpen, setTreeOpen] = useState(false); // mobile only
   /** File picked in the tree ("<repo>:<path>") — the list shows only its highlights. */
   const [selected, setSelected] = useState<string | null>(null);
-  // Bumped by every recolor, so a slower background sync can't undo one.
+  /** Free-text search over highlight text, notes and file paths. */
+  const [query, setQuery] = useState("");
+  /** The highlight shown in the right-hand preview panel (last one clicked). */
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  // Bumped by every edit, so a slower background sync can't undo one.
   const editsRef = useRef(0);
 
   // The router cache (next.config staleTimes) can serve this page — and the
@@ -173,9 +187,21 @@ export function HighlightsBrowser({ initial }: Props) {
     const h = items.find((x) => fileKey(x) === selected);
     return h ? { key: selected, repo: h.repoFullName, path: h.filePath } : null;
   }, [items, selected]);
+  // Search narrows everything — the list, the chip counts and the tree.
+  const searched = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (h) =>
+        h.text.toLowerCase().includes(q) ||
+        !!h.note?.toLowerCase().includes(q) ||
+        h.filePath.toLowerCase().includes(q) ||
+        h.repoFullName.toLowerCase().includes(q),
+    );
+  }, [items, query]);
   const scoped = useMemo(
-    () => (selectedFile ? items.filter((h) => fileKey(h) === selectedFile.key) : items),
-    [items, selectedFile],
+    () => (selectedFile ? searched.filter((h) => fileKey(h) === selectedFile.key) : searched),
+    [searched, selectedFile],
   );
   const counts = useMemo(() => {
     const c = Object.fromEntries(HIGHLIGHT_COLORS.map((k) => [k, 0])) as Record<HighlightColor, number>;
@@ -188,8 +214,12 @@ export function HighlightsBrowser({ initial }: Props) {
     [scoped, color],
   );
   const tree = useMemo(
-    () => buildTree(color ? items.filter((h) => h.color === color) : items),
-    [items, color],
+    () => buildTree(color ? searched.filter((h) => h.color === color) : searched),
+    [searched, color],
+  );
+  const preview = useMemo(
+    () => (previewId ? (items.find((h) => h.id === previewId) ?? null) : null),
+    [items, previewId],
   );
   const groups = useMemo(() => groupByFile(visible), [visible]);
 
@@ -222,6 +252,29 @@ export function HighlightsBrowser({ initial }: Props) {
     );
   }, [router]);
 
+  /** Optimistic note edit (empty removes it); rolls back on failure. */
+  const saveNote = useCallback(
+    (id: string, prev: string | null, text: string) => {
+      const next = text.trim() ? text.trim().slice(0, MAX_NOTE_CHARS) : null;
+      if (next === prev) return;
+      editsRef.current++;
+      const paint = (from: string | null, to: string | null) =>
+        setItems((list) => list.map((h) => (h.id === id && h.note === from ? { ...h, note: to } : h)));
+      paint(prev, next);
+      updateHighlightNote(id, next).then(
+        () => {
+          toast.success(next ? "Note saved" : "Note removed");
+          router.refresh(); // reader pages cache notes too (staleTimes)
+        },
+        () => {
+          paint(next, prev);
+          toast.error("Couldn't save note");
+        },
+      );
+    },
+    [router],
+  );
+
   const goTo = useCallback(
     (h: HighlightInfo) => {
       setMenuId(null);
@@ -233,7 +286,7 @@ export function HighlightsBrowser({ initial }: Props) {
   const closeMenu = useCallback(() => setMenuId(null), []);
 
   return (
-    <div className="mx-auto flex max-w-[100rem] flex-col lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
+    <div className="mx-auto flex max-w-[100rem] flex-col lg:grid lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_22rem]">
       {/* Desktop sidebar — same frame as the reader's file tree. */}
       <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] border-r border-border lg:block">
         <div className="flex h-full flex-col">
@@ -289,6 +342,7 @@ export function HighlightsBrowser({ initial }: Props) {
                 </button>
               </div>
             )}
+            <SearchBox value={query} onChange={setQuery} className="mb-4 xl:hidden" />
             <div className="mb-8 flex flex-wrap items-center gap-2">
               <div role="group" aria-label="Filter by color" className="flex flex-wrap items-center gap-2">
                 <FilterChip active={color === null} onClick={() => setColor(null)} count={scoped.length}>
@@ -339,7 +393,9 @@ export function HighlightsBrowser({ initial }: Props) {
 
             {groups.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-                No {color} highlights{selectedFile ? " in this file" : ""}.
+                {query.trim()
+                  ? `No ${color ? `${color} ` : ""}highlights match “${query.trim()}”${selectedFile ? " in this file" : ""}.`
+                  : `No ${color ?? ""} highlights${selectedFile ? " in this file" : ""}.`}
               </p>
             ) : (
               <div className="space-y-10">
@@ -352,7 +408,11 @@ export function HighlightsBrowser({ initial }: Props) {
                           key={h.id}
                           highlight={h}
                           open={menuId === h.id}
-                          onToggle={() => setMenuId((cur) => (cur === h.id ? null : h.id))}
+                          active={previewId === h.id}
+                          onToggle={() => {
+                            setPreviewId(h.id);
+                            setMenuId((cur) => (cur === h.id ? null : h.id));
+                          }}
                           onClose={closeMenu}
                           onRecolor={(c) => recolor(h.id, h.color, c)}
                           onGo={() => goTo(h)}
@@ -366,6 +426,28 @@ export function HighlightsBrowser({ initial }: Props) {
           </>
         )}
       </main>
+
+      {/* Right column (wide screens): search + preview of the clicked highlight. */}
+      {items.length > 0 && (
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] overflow-y-auto border-l border-border px-6 py-8 xl:block">
+          <SearchBox value={query} onChange={setQuery} />
+          <div className="mt-6">
+            {preview ? (
+              <PreviewPanel
+                key={preview.id}
+                highlight={preview}
+                onClose={() => setPreviewId(null)}
+                onSaveNote={(text) => saveNote(preview.id, preview.note, text)}
+                onGo={() => goTo(preview)}
+              />
+            ) : (
+              <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                Click a highlight to preview it here, with the text around it and your note.
+              </p>
+            )}
+          </div>
+        </aside>
+      )}
     </div>
   );
 }
@@ -575,6 +657,7 @@ function FileHeading({ repo, path, count }: { repo: string; path: string; count:
 function HighlightCard({
   highlight: h,
   open,
+  active,
   onToggle,
   onClose,
   onRecolor,
@@ -582,6 +665,8 @@ function HighlightCard({
 }: {
   highlight: HighlightInfo;
   open: boolean;
+  /** Shown in the preview panel. */
+  active?: boolean;
   onToggle: () => void;
   onClose: () => void;
   onRecolor: (c: HighlightColor) => void;
@@ -604,7 +689,7 @@ function HighlightCard({
         aria-haspopup="menu"
         className={cn(
           "w-full rounded-xl border border-l-4 bg-card px-4 py-3 text-left transition-colors hover:bg-muted/60",
-          open ? "border-accent/40" : "border-border",
+          open || active ? "border-accent/40" : "border-border",
         )}
         style={{ borderLeftColor: SWATCH[h.color] }}
       >
@@ -678,6 +763,137 @@ function HighlightCard({
         )}
       </AnimatePresence>
     </li>
+  );
+}
+
+function SearchBox({
+  value,
+  onChange,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+}) {
+  return (
+    <div className={cn("relative", className)}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && value && (e.stopPropagation(), onChange(""))}
+        placeholder="Search highlights and notes…"
+        aria-label="Search highlights"
+        className="w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-accent/40"
+      />
+    </div>
+  );
+}
+
+/** Surrounding text stored with the highlight, whitespace collapsed. */
+function squash(s: string): string {
+  return s.replace(/\s+/g, " ");
+}
+
+/** Right-hand panel: the clicked highlight in context, its note (editable), and links. */
+function PreviewPanel({
+  highlight: h,
+  onClose,
+  onSaveNote,
+  onGo,
+}: {
+  highlight: HighlightInfo;
+  onClose: () => void;
+  onSaveNote: (text: string) => void;
+  onGo: () => void;
+}) {
+  const [draft, setDraft] = useState(h.note ?? "");
+  const dirty = draft.trim() !== (h.note ?? "");
+  const prefix = squash(h.prefix).trimStart();
+  const suffix = squash(h.suffix).trimEnd();
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="size-2.5 rounded-full" style={{ backgroundColor: SWATCH[h.color] }} aria-hidden />
+        {capitalize(h.color)} · {timeAgo(h.createdAt)}
+        <button
+          onClick={onClose}
+          aria-label="Close preview"
+          className="ml-auto grid size-6 place-items-center rounded-md transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <X className="size-3.5" />
+        </button>
+      </div>
+
+      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">
+        {prefix && <span className="text-muted-foreground">…{prefix}</span>}
+        <span
+          className="rounded-[3px] [box-decoration-break:clone] [-webkit-box-decoration-break:clone]"
+          style={{ backgroundColor: tint(h.color) }}
+        >
+          {h.text}
+        </span>
+        {suffix && <span className="text-muted-foreground">{suffix}…</span>}
+      </p>
+
+      <Link
+        href={docHref(h.repoFullName, h.filePath)}
+        className="group mt-4 flex min-w-0 items-start gap-2 text-sm"
+        title={h.filePath}
+      >
+        <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-accent" />
+        <span className="min-w-0">
+          <span className="block truncate font-medium group-hover:text-accent">{displayName(h.filePath)}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {splitRepo(h.repoFullName).name} · {h.filePath}
+          </span>
+        </span>
+      </Link>
+
+      <label className="mt-4 block text-xs font-medium text-muted-foreground" htmlFor={`note-${h.id}`}>
+        Note
+      </label>
+      <textarea
+        id={`note-${h.id}`}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && dirty) {
+            e.preventDefault();
+            onSaveNote(draft);
+          }
+        }}
+        maxLength={MAX_NOTE_CHARS}
+        rows={4}
+        placeholder="Add a note…"
+        className="mt-1.5 block w-full resize-y rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
+      />
+      {dirty && (
+        <div className="mt-2 flex items-center justify-end gap-1">
+          <button
+            onClick={() => setDraft(h.note ?? "")}
+            className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => onSaveNote(draft)}
+            className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground transition-opacity hover:opacity-90"
+          >
+            Save note
+          </button>
+        </div>
+      )}
+
+      <button
+        onClick={onGo}
+        className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
+      >
+        Go to highlight <ArrowUpRight className="size-4" />
+      </button>
+    </div>
   );
 }
 
