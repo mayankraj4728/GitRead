@@ -57,14 +57,8 @@ export function Landing() {
             GitRead turns any repository of Markdown into a premium, distraction-free reading
             experience. GitHub is just the storage — the reading is all yours.
           </p>
-          <div className="mt-9 flex items-center justify-center gap-3">
+          <div className="mt-9 flex items-center justify-center">
             <GitHubButton size="lg" />
-            <a
-              href="#features"
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              See features →
-            </a>
           </div>
         </div>
       </section>
